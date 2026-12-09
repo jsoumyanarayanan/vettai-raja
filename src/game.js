@@ -1,0 +1,693 @@
+// Game orchestration: one run = one mission or one Daily Puli Rescue.
+import * as THREE from 'three';
+import { MAP, MISSIONS, DIALOGUE } from './data.js';
+import { world, collide, onRoad, inLake, addCollider, removeCollider, nearestRoad } from './world.js';
+import { Tiger } from './tiger.js';
+import { Player } from './player.js';
+import { Traffic, Vehicle, makeFollowerVan } from './vehicles.js';
+import { Crowd } from './civilians.js';
+import { input, consume } from './input.js';
+import { sfx, setEngine, setRain, setIntensity } from './audio.js';
+import { clamp, angDiff, mulberry32, pick, rescueNo } from './util.js';
+import { makeVehicle } from './models.js';
+
+const DART_GEO = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 4), DART_MAT = new THREE.MeshBasicMaterial({ color: 0xff3366 });
+const BAIT_GEO = new THREE.DodecahedronGeometry(0.4, 0), BAIT_MAT = new THREE.MeshLambertMaterial({ color: 0xb03030 });
+const MODS = [
+  { id: 'noDrone', name: 'No Drone (battery dead)' },
+  { id: 'rush', name: 'Rush Hour (2× traffic)' },
+  { id: 'reporter', name: 'Breaking Bala from the start' },
+  { id: 'extraDarts', name: 'Extra darts (+6)' },
+  { id: 'monsoon', name: 'Monsoon downpour' },
+  { id: 'oneNet', name: 'Only one net' },
+  { id: 'sprinter', name: 'Raja had coffee (faster)' },
+];
+const TOD = {
+  dawn: { sky: 0xf2b48a, fog: 0xe8b090, sun: 0.9, hemi: 0.75, sunCol: 0xffc48a, night: false, elev: 0.25 },
+  noon: { sky: 0x9fd0f0, fog: 0xc9dce8, sun: 1.25, hemi: 0.9, sunCol: 0xfff3dd, night: false, elev: 1.2 },
+  dusk: { sky: 0xe98a5a, fog: 0xc98a70, sun: 0.7, hemi: 0.6, sunCol: 0xff9a5a, night: false, elev: 0.2 },
+  night: { sky: 0x0b1428, fog: 0x0b1428, sun: 0.12, hemi: 0.22, sunCol: 0x8aa0ff, night: true, elev: 0.9 },
+};
+
+export class Game {
+  constructor({ renderer, scene, camera, lights, hud, quality }) {
+    Object.assign(this, { renderer, scene, camera, lights, hud, quality });
+    this.running = false; this.paused = false;
+    this.pugs = makePugPool(scene, 140);
+    this.markers = makeMarkers(scene);
+    this.rainFx = makeRain(scene, quality.low ? 900 : 1500);
+    this.camYaw = Math.PI / 2; this.camPitch = 0.32; this.lookIdle = 0;
+    this.tmpV = new THREE.Vector3();
+  }
+
+  // ---------- Run setup ----------
+  start(cfg) {
+    this.cleanup();
+    this.cfg = cfg;
+    let M;
+    if (cfg.mode === 'mission') M = { ...MISSIONS[cfg.index] };
+    else M = this.huntConfig(cfg.seed);
+    this.M = M;
+    const rnd = mulberry32(cfg.seed || 7);
+    this.rnd = rnd;
+    this.time = 0; this.timeLeft = M.timer; this.over = false; this.result = null;
+    this.events = []; this.baits = []; this.roadblocks = []; this.hornAt = null;
+    this.panic = 0; this.peakPanic = 0; this.fiveStarT = 0; this.lastSightingT = -99; this.stars = 0;
+    this.stats = { darts: 0, hits: 0, knockdowns: 0, damage: 0, civHits: 0, usedBus: false, usedAuto: false, swim: false, place: null, vehiclesUsed: new Set() };
+    this.env = { tod: M.time, night: M.time === 'night', rain: M.rain || 0, lightningT: 8 };
+    this.crowdMult = M.crowd || 1;
+    this.setLighting();
+
+    // Nudge spawns out of buildings.
+    for (const pt of [M.player, M.tiger]) { const c = collide(pt[0], pt[1], 3, {}); pt[0] = c.x; pt[1] = c.z; }
+    this.player = new Player(this.scene, M.player[0], M.player[1]);
+    this.player.yaw = Math.atan2(M.tiger[0] - M.player[0], M.tiger[1] - M.player[1]);
+    this.camYaw = this.player.yaw;
+    if (M.extraDarts) this.player.reserve += 6;
+    if (M.oneNet) this.player.nets = 1;
+    this.tiger = new Tiger(this.scene, M.tiger[0], M.tiger[1], { swim: M.swim, escape: M.escape, dose0: M.dose0, panic0: M.tutorial ? 0 : 25 });
+    if (M.sprinter) this.tiger.sprintBoost = 1.15;
+    if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
+    this.traffic = new Traffic(this.scene); this.traffic.mult = M.traffic ?? 1;
+    for (const p of world.parked) this.traffic.addParked(p);
+    if (M.startVehicle) {
+      const v = new Vehicle(this.scene, M.startVehicle, M.player[0] + 3, M.player[1], this.player.yaw);
+      this.traffic.list.push(v); this.player.x = v.x - 3;
+    }
+    if (!this.crowd) this.crowd = new Crowd(this.scene, 60);
+    this.crowd.list.forEach(c => { c.active = false; c.mesh.visible = false; });
+    this.crowd.target = 26;
+    this.reporter = null; if (M.reporterStart) this.spawnReporter();
+    this.train = null; this.trainT = M.train ? 20 : 60 + rnd() * 60;
+    this.tipT = 4; this.fwdT = 15; this.chatT = 6; this.unseenT = 0;
+    this.knownTiger = null; this.cutT = 0; this.firstTip = false;
+    this.reporterCD = 0; this.snapshot = null; this.flashT = 0; this.shakeT = 0; this.autoReloadT = 0; this.thunderT = 0; this.fireCD = 0;
+    this.lights.torch.visible = this.env.night;
+    this.hud.reset(M, this);
+    this.hud.toast(M.tutorial ? 'Training: follow the steps' : M.brief, 5);
+    setRain(this.env.rain);
+    this.say('boss', M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : `Vetri! ${this.tigerName}-a pidi, Twitter-la trending aagaama!`);
+    this.running = true; this.paused = false;
+  }
+
+  huntConfig(seed) {
+    const r = mulberry32(seed * 7919);
+    const tods = ['dawn', 'noon', 'dusk', 'night'];
+    const mods = [], pool = [...MODS];
+    for (let i = 0; i < 2; i++) mods.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    const starts = [[-10, -120], [-60, 330], [40, 5], [-30, -350], [150, -440], [-300, 0]];
+    const st = starts[Math.floor(r() * starts.length)];
+    let tg;
+    for (let i = 0; i < 50; i++) {
+      const w = world.tigerWaypoints[Math.floor(r() * world.tigerWaypoints.length)];
+      const d = Math.hypot(w.x - st[0], w.z - st[1]);
+      if (d > 140 && d < 260 && !inLake(w.x, w.z, 4)) { tg = [w.x, w.z]; break; }
+    }
+    const M = { id: 'HUNT', title: `Puli Rescue #${rescueNo(seed)}`, brief: `Daily rescue. Same tiger for everyone today. Modifiers: ${mods.map(m => m.name).join(' · ')}`, player: st, tiger: tg || [300, -50], time: tods[Math.floor(r() * 4)], rain: 0, timer: 600, traffic: 1, mods };
+    for (const m of mods) {
+      if (m.id === 'noDrone') M.noDrone = true; if (m.id === 'rush') M.traffic = 2; if (m.id === 'reporter') M.reporterStart = true;
+      if (m.id === 'extraDarts') M.extraDarts = true; if (m.id === 'monsoon') M.rain = 1; if (m.id === 'oneNet') M.oneNet = true; if (m.id === 'sprinter') M.sprinter = true;
+    }
+    if (!M.rain && r() < 0.25) M.rain = 0.5;
+    return M;
+  }
+
+  cleanup() {
+    if (this.player) this.scene.remove(this.player.mesh);
+    if (this.tiger) { this.scene.remove(this.tiger.mesh); this.scene.remove(this.tiger.zzz); }
+    if (this.traffic) this.traffic.list.forEach(v => v.remove());
+    if (this.reporter) { this.reporter.van.remove(); this.scene.remove(this.reporter.guy); }
+    if (this.train) { this.scene.remove(this.train.mesh); this.train = null; }
+    if (this.cage) this.scene.remove(this.cage);
+    (this.roadblocks || []).forEach(rb => { this.scene.remove(rb.mesh); removeCollider(rb.col); });
+    (this.baits || []).forEach(b => this.scene.remove(b.mesh));
+    (this.darts || []).forEach(d => this.scene.remove(d.mesh));
+    this.darts = []; this.cage = null;
+    this.pugs.clear();
+    setEngine(false); setIntensity(0); setRain(0); this.rainFx.update(0, this.camera.position, 0);
+  }
+
+  setLighting() {
+    const T = TOD[this.env.tod], { hemi, sun, scene } = { ...this.lights, scene: this.scene };
+    const rainDim = 1 - this.env.rain * 0.35;
+    scene.background = new THREE.Color(T.sky).multiplyScalar(this.env.rain ? 0.6 : 1);
+    scene.fog.color.set(T.fog).multiplyScalar(this.env.rain ? 0.6 : 1);
+    scene.fog.near = 30; scene.fog.far = this.env.night ? 90 : this.env.rain ? 140 : 420;
+    hemi.intensity = T.hemi * rainDim; sun.intensity = T.sun * rainDim; sun.color.set(T.sunCol);
+    this.sunOffset = new THREE.Vector3(Math.cos(T.elev) * 60, Math.sin(T.elev) * 80 + 20, 40);
+    this.lights.torch.visible = T.night;
+    world.streetBulbs.material.color.set(T.night ? 0xffd98a : 0x555555);
+    world.windows.material.emissive.set(T.night ? 0x6a5520 : 0x000000);
+    this.lights.ambientNight = T.night;
+  }
+
+  // ---------- Helpers used by actors ----------
+  say(who, text) { this.hud.popup(who, text); if (who !== 'raja') sfx.ping(); }
+  hint(text) { this.hud.toast(text, 2); }
+  onRoadAt(x, z) { return onRoad(x, z); }
+  addPanic(pct, why) {
+    if (!this.M.tutorial) this.panic = clamp(this.panic + pct, 0, 100);
+    if (why === 'sighting' || why === 'knockdown') this.lastSightingT = this.time;
+    if (why === 'knockdown') this.say('civ', pick(DIALOGUE.trip));
+  }
+  dropPug(x, z, yaw) { this.pugs.drop(x, z, yaw, this.time); }
+  onRoar(t) { this.knownTiger = { x: t.x + (Math.random() - 0.5) * 20, z: t.z + (Math.random() - 0.5) * 20, t: this.time, kind: 'roar' }; this.hud.flashRoar(); }
+  knockPlayer() {
+    const P = this.player; if (P.vehicle || P.knockT > 0) return;
+    P.hp -= 25; P.knockT = 2; this.hud.hurt(); sfx.crash();
+    this.say('boss', P.hp > 0 ? 'Vetri thadukki vizhundhutaan! Ezhundhiru da! Avan fake charge dhaan pannaan.' : 'Vetri full tired!');
+    if (P.hp <= 0) this.fail('Vetri full tired! Rest eduthu retry pannu. (Cartoon trip, yaarukum adi illa.)');
+  }
+  vehicleCrash(v, rel) {
+    if ((v._crashT || 0) > this.time) return; v._crashT = this.time + 0.6;
+    const dmg = rel * 3.6 * 0.5; v.hp -= dmg; this.stats.damage += Math.round(dmg * 40); sfx.crash();
+    this.addPanic(4, 'crash'); this.shakeT = 0.3; this.shakeAmt = Math.min(0.8, rel / 20);
+    if (v.hp <= 0 && v === this.player.vehicle) { this.player.exit(); v.dead = true; this.hint('Vandi pochu! Vera vandi edu.'); this.say(v.kind === 'auto' ? 'auto' : 'boss', v.kind === 'auto' ? 'EN AUTO!!! EMI yaaru kattuva?!' : 'Govt vehicle-a odachitta. Report ezhudhu.'); }
+  }
+  honkNear(v) { if (Math.hypot(v.x - this.player.x, v.z - this.player.z) < 60) sfx.horn(); }
+  tigerEscaped() { this.fail(`${this.cfg.tigerName} crossed into Perungalathur. Operation zone breached!`); }
+  get tigerName() { return this.cfg.tigerName || 'Kutti Raja'; }
+
+  // ---------- Frame ----------
+  update(dt) {
+    if (!this.running || this.paused) return;
+    const G = this, P = this.player, T = this.tiger;
+    this.time += dt;
+    if (!this.over && consume('pause')) { this.hud.pause(true); this.paused = true; return; }
+    if (this.over) { this.updateCutscene(dt); return; }
+    this.timeLeft -= dt;
+    if (this.timeLeft <= 0) return this.fail('Time up! Ranger Murugesan has taken over. Nee poi tea kudi.');
+
+    // Shared context for actors.
+    this.input = input;
+    this.playerNoise = P.noise(this.env);
+    if (consume('torch') && this.env.night) { this.lights.torch.visible = !this.lights.torch.visible; this.hint(this.lights.torch.visible ? '🔦 Torch ON (Raja can see it from 50 m)' : '🔦 Torch OFF'); }
+    this.playerLit = this.env.night && this.lights.torch.visible;
+    this.fireCD -= dt;
+    if (this.autoReloadT > 0 && (this.autoReloadT -= dt) <= 0) this.reload();
+    if (this.thunderT > 0 && (this.thunderT -= dt) <= 0) sfx.crash();
+    this.vehicles = this.traffic.list;
+    this.civs = this.crowd;
+
+    this.handleActions();
+    P.update(dt, G);
+    if (this.M.tutorial && this.tutStep < 3) T.anim(dt); else T.update(dt, G);
+    this.traffic.jam = this.stars >= 4 ? 1 : 0;
+    this.traffic.maintain(P.x, P.z, this.quality.low ? 14 : 22);
+    this.traffic.update(dt, G);
+    this.crowd.update(dt, G);
+    this.separateFromVehicles();
+    this.updateDarts(dt);
+    this.updatePanic(dt);
+    this.updateReporter(dt);
+    this.updateTrain(dt);
+    this.updateWeather(dt);
+    this.updateChatter(dt);
+    if (this.M.tutorial) this.updateTutorial();
+    this.pugs.update(this.time, this.env.rain > 0.3 ? 20 : 60, P.x, P.z, this.env.night);
+    this.hornAt = null;
+
+    // Seen state for HUD + "last known" marker.
+    const td = Math.hypot(T.x - P.x, T.z - P.z);
+    const visible = td < (this.env.night ? 28 : this.env.rain > 0.3 ? 45 : 90) && world.coverAt(T.x, T.z) < 0.6 || td < 14;
+    if (visible) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'seen' }; this.unseenT = 0; if (!T.spotted) { T.spotted = true; this.say('boss', `${this.tigerName}-a paathutta! Dart ready pannu!`); } }
+    else this.unseenT += dt;
+    if (P.droneT > 0) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
+    this.stats.place = placeName(T.x, T.z);
+    setIntensity(T.state === 'flee' || T.state === 'charge' ? 0.9 : td < 60 ? 0.5 : this.stars >= 2 ? 0.35 : 0.1);
+
+    // Engine audio.
+    if (P.vehicle) setEngine(true, Math.abs(P.vehicle.speed) / P.vehicle.stats.top, P.vehicle.kind); else setEngine(false);
+
+    this.updateCamera(dt);
+    this.markers.update(this, visible, dt);
+    this.hud.update(this, visible, dt);
+  }
+
+  handleActions() {
+    const P = this.player, T = this.tiger;
+    // Enter / exit vehicles.
+    const nearV = P.vehicle ? null : this.nearestVehicle(4.5);
+    this.nearV = nearV;
+    if (consume('enter')) {
+      if (P.vehicle) { P.exit(); setEngine(false); }
+      else if (nearV) {
+        if (nearV === this.reporter?.van) { this.say('reporter', 'Sir! En van-a illa! Byte mattum kudunga!'); }
+        else {
+          if (nearV.ai === 'traffic') this.say(nearV.kind === 'auto' ? 'auto' : 'civ', DIALOGUE.hijack[nearV.kind]);
+          else if (nearV.kind === 'jeep') this.hint(DIALOGUE.hijack.jeep);
+          P.enter(nearV, this.scene);
+          this.stats.vehiclesUsed.add(nearV.kind);
+          if (nearV.kind.includes('bus')) this.stats.usedBus = true; if (nearV.kind === 'auto') this.stats.usedAuto = true;
+          if (this.M.tutorial) this.hint('Training-la vandi vendaam, but seri!');
+        }
+      }
+    }
+    if (consume('horn') && P.vehicle) { sfx.horn(); this.hornAt = { x: P.x, z: P.z, r: P.vehicle.kind.includes('bus') ? 90 : 60 }; }
+    if (consume('reload')) this.reload();
+    if (consume('fire')) this.fireDart();
+    if (consume('drone')) {
+      if (this.M.noDrone || this.env.rain > 0.7) this.hint(this.env.rain > 0.7 ? 'Mazhai! Drone parakkadhu.' : 'Drone battery dead. Kannu dhaan drone.');
+      else if (P.droneCD > 0) this.hint(`Drone recharging… ${Math.ceil(P.droneCD)}s`);
+      else { P.droneCD = 45; P.droneT = 6; sfx.drone(); this.hud.toast('🛸 Drone scan: tiger pinged on the map', 2); this.markers.droneAt(P.x, P.z); }
+    }
+    if (consume('net') || consume('act')) this.action();
+    if (consume('bait')) this.dropBait();
+    if (consume('map')) this.hud.toggleBigMap();
+  }
+  action() {
+    const P = this.player, T = this.tiger, d = Math.hypot(T.x - P.x, T.z - P.z);
+    if (d < 8 && !P.vehicle) this.throwNet(d);
+    else this.dropBait();
+  }
+  nearestVehicle(r) {
+    let best = null, bd = r;
+    for (const v of this.traffic.list) { const d = Math.hypot(v.x - this.player.x, v.z - this.player.z) - v.len * 0.3; if (d < bd && !v.dead) { bd = d; best = v; } }
+    return best;
+  }
+
+  separateFromVehicles() {
+    for (const o of [this.player, this.tiger]) {
+      if (o.vehicle) continue;
+      const r = o === this.tiger ? 1.1 : 0.45;
+      for (const v of this.traffic.list) {
+        if (Math.abs(v.x - o.x) > 8 || Math.abs(v.z - o.z) > 8) continue;
+        for (const [cx, cz] of v.circles()) {
+          const dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz), rr = r + v.r;
+          if (d < rr && d > 0.01) { o.x = cx + dx / d * rr; o.z = cz + dz / d * rr; }
+        }
+      }
+    }
+  }
+
+  // ---------- Weapons ----------
+  reload() {
+    const P = this.player;
+    if (P.reloadT > 0 || P.mag === 6 || P.reserve === 0) return;
+    P.reloadT = 2.2; sfx.reload();
+  }
+  fireDart() {
+    const P = this.player, T = this.tiger;
+    if (P.knockT > 0 || this.fireCD > 0) return;
+    this.fireCD = 0.25;
+    if (P.vehicle && (P.vehicle.kind === 'bike' || P.vehicle.kind.includes('bus'))) return this.hint('Bike/bus-la irundhu shoot panna mudiyaadhu. Irangu!');
+    if (P.reloadT > 0) return this.hint('Reloading…');
+    if (P.mag <= 0) { if (P.reserve > 0) { this.reload(); return this.hint('Reloading…'); } return this.hint('Darts theernthuduchu! Net or bait use pannu.'); }
+    P.mag--; this.stats.darts++; sfx.dart();
+    // Auto-aim: generous cone towards the tiger, from the camera's heading.
+    const dx = T.x - P.x, dz = T.z - P.z, dist = Math.hypot(dx, dz);
+    const aimRef = P.vehicle ? this.camYaw : (input.move.x || input.move.y ? P.yaw : this.camYaw);
+    const toT = Math.atan2(dx, dz);
+    const inCone = Math.abs(angDiff(aimRef, toT)) < 0.62 || Math.abs(angDiff(P.yaw, toT)) < 0.62;
+    const yaw = inCone && dist <= 25 ? toT : aimRef;
+    P.aimT = 0.6; P.aimYaw = yaw;
+    let ex, ez, hitTiger = false;
+    if (inCone && dist <= 25 && T.state !== 'captured') {
+      let p = 0.95 - dist / 60 - T.speed * 0.028 - (world.coverAt(T.x, T.z) > 0.5 ? 0.15 : 0);
+      if (T.state === 'drowsy' || T.speed < 0.5) p = 0.97;
+      p = clamp(p, 0.15, 0.97);
+      hitTiger = Math.random() < p;
+      ex = T.x + (hitTiger ? 0 : (Math.random() - 0.5) * 6); ez = T.z + (hitTiger ? 0 : (Math.random() - 0.5) * 6);
+    } else { ex = P.x + Math.sin(yaw) * 25; ez = P.z + Math.cos(yaw) * 25; }
+    // Walls and buildings stop darts.
+    const L = Math.hypot(ex - P.x, ez - P.z), steps = Math.floor(L / 1.5), los = { x: 0, z: 0 };
+    for (let i = 2; i < steps; i++) {
+      const k = i / steps, x = P.x + (ex - P.x) * k, z = P.z + (ez - P.z) * k;
+      if (collide(x, z, 0.1, los).hit) { ex = x; ez = z; hitTiger = false; break; }
+    }
+    // A civilian in the line of fire takes the dart instead (dozes off, big panic).
+    const civ = this.crowd.blocking(P.x, P.z, ex, ez);
+    if (civ) { hitTiger = false; ex = civ.x; ez = civ.z; }
+    this.spawnDart(P.x, P.z, ex, ez, () => {
+      if (civ) {
+        civ.state = 'dozing'; civ.t = 0; this.stats.civHits++; this.addPanic(20, 'civhit'); sfx.hit();
+        this.say('reporter', 'BREAKING: Officer darts uncle! Uncle: "Nalla thookam vandhuchu."');
+        if (this.M.maxCivHits && this.stats.civHits >= this.M.maxCivHits) this.fail('Too many civilians got sleepy darts. Operation suspended!');
+      } else if (hitTiger) {
+        const d = T.dart(dist, this.env, this);
+        if (d === 0) { this.hint('💦 Water-la dart vela seyyadhu! Bait vechu karaikku kootitu vaa.'); sfx.miss(); return; }
+        this.stats.hits++; sfx.hit(); this.hud.hitMarker();
+        if (T.dose < 1) this.hint(`Hit! Dose ${Math.round(T.dose * 100)}%`);
+      } else { sfx.miss(); if (inCone && dist <= 25) this.hint('Miss! Nearer-aa po, or wait till he slows.'); else if (dist > 25 && dist < 50) this.hint('Too far! Dart range 25 m.'); }
+    });
+    if (P.mag === 0 && P.reserve > 0) this.autoReloadT = 0.35;
+  }
+  spawnDart(ax, az, bx, bz, onHit) {
+    const mesh = new THREE.Mesh(DART_GEO, DART_MAT);
+    mesh.rotation.x = Math.PI / 2; const holder = new THREE.Group(); holder.add(mesh); this.scene.add(holder);
+    const d = Math.hypot(bx - ax, bz - az);
+    this.darts.push({ mesh: holder, ax, az, bx, bz, t: 0, dur: Math.max(0.08, d / 70), onHit });
+  }
+  updateDarts(dt) {
+    for (let i = this.darts.length - 1; i >= 0; i--) {
+      const d = this.darts[i]; d.t += dt; const k = Math.min(1, d.t / d.dur);
+      d.mesh.position.set(d.ax + (d.bx - d.ax) * k, 1.4 - k * 0.3, d.az + (d.bz - d.az) * k);
+      d.mesh.rotation.y = Math.atan2(d.bx - d.ax, d.bz - d.az);
+      if (k >= 1) { d.onHit(); this.scene.remove(d.mesh); this.darts.splice(i, 1); }
+    }
+  }
+  throwNet(d) {
+    const P = this.player, T = this.tiger;
+    if (P.nets <= 0) return this.hint('Net illa! Backup varum varaikum wait… (no nets left)');
+    P.nets--;
+    if (T.state === 'drowsy') this.capture();
+    else { this.hint('Net waste! Avan muzhichirukaan. Mudhalla dart podu.'); T.setState('charge'); void d; }
+  }
+  dropBait() {
+    const P = this.player;
+    if (P.vehicle) return this.hint('Vandi-la irundhu bait poda mudiyaadhu.');
+    if (P.baits <= 0) return this.hint('Bait theernthuduchu.');
+    P.baits--;
+    const m = new THREE.Mesh(BAIT_GEO, BAIT_MAT);
+    const x = P.x + Math.sin(P.yaw) * 1.5, z = P.z + Math.cos(P.yaw) * 1.5;
+    m.position.set(x, 0.3, z); this.scene.add(m);
+    this.baits.push({ x, z, mesh: m, eaten: false });
+    // Civilians near meat raise panic.
+    if (this.crowd.list.some(c => c.active && Math.hypot(c.x - x, c.z - z) < 10)) this.addPanic(6, 'bait');
+    this.hint('🍖 Bait vechachu. Thalli nillu, avan varuvaan (40 m radius).');
+  }
+
+  // ---------- Systems ----------
+  updatePanic(dt) {
+    if (this.time - this.lastSightingT > 10) this.panic = Math.max(0, this.panic - 1.5 * dt);
+    if (this.reporter && Math.hypot(this.reporter.van.x - this.player.x, this.reporter.van.z - this.player.z) < 25) this.addPanic(1 * dt, 'camera');
+    this.peakPanic = Math.max(this.peakPanic, this.panic);
+    const stars = Math.min(5, Math.floor(this.panic / 20));
+    for (let k = this.stars + 1; k <= stars; k++) this.onStarsUp(k);
+    this.stars = stars;
+    this.crowdMult = (this.M.crowd || 1) * (stars >= 4 ? 1.5 : 1) * (this.M.train && this.train ? 2 : 1);
+    if (stars >= 5) { this.fiveStarT += dt; if (this.fiveStarT > 20) this.fail('Panic 5 stars for too long. Government suspended the operation!'); }
+    else this.fiveStarT = 0;
+    // Buses smash straight through roadblocks.
+    const pv = this.player.vehicle;
+    if (pv && pv.kind.includes('bus')) for (const rb of [...this.roadblocks]) if (Math.hypot(rb.x - pv.x, rb.z - pv.z) < 11) {
+      this.scene.remove(rb.mesh); removeCollider(rb.col); this.roadblocks.splice(this.roadblocks.indexOf(rb), 1);
+      sfx.crash(); this.addPanic(8, 'smash'); this.stats.damage += 2000; this.say('boss', 'Roadblock-a udaichitta! Commissioner-ku naan enna solradhu?!');
+    }
+    // Roadblocks fade after panic drops.
+    if (stars < 3 && this.roadblocks.length) { this.roadblocks.forEach(rb => { this.scene.remove(rb.mesh); removeCollider(rb.col); }); this.roadblocks = []; }
+  }
+  onStarsUp(s) {
+    if (s === 1) this.say('fwd', pick(DIALOGUE.fwd));
+    if (s === 2 && !this.reporter) { this.spawnReporter(); sfx.news(); }
+    if (s === 3) { this.spawnRoadblocks(); this.say('boss', 'Police roadblock pottaachu GST-la. Bus irundha udachitu po!'); }
+    if (s === 4) this.say('reporter', 'LIVE: Vandalur full traffic jam! Makkal panic!');
+    if (s === 5) { this.say('boss', '20 SECONDS! Panic kammi pannu, illa operation cancel!'); sfx.fail(); }
+  }
+  spawnReporter() {
+    const P = this.player, a = this.rnd() * 6.28;
+    let x = P.x + Math.cos(a) * 60, z = P.z + Math.sin(a) * 60;
+    const c = collide(x, z, 2, {}); x = c.x; z = c.z;
+    const van = makeFollowerVan(this.scene, x, z);
+    this.traffic.list.push(van);
+    const guy = new THREE.Group(); this.scene.add(guy);
+    this.reporter = { van, guy, farT: 0, lineT: 3 };
+    this.say('reporter', DIALOGUE.reporter[0]);
+  }
+  updateReporter(dt) {
+    const R = this.reporter; if (!R) return;
+    const d = Math.hypot(R.van.x - this.player.x, R.van.z - this.player.z);
+    R.lineT -= dt; if (d < 30 && R.lineT < 0) { R.lineT = 9 + Math.random() * 6; this.say('reporter', pick(DIALOGUE.reporter)); }
+    R.farT = d > 80 ? R.farT + dt : 0;
+    const offroad = this.player.vehicle && !onRoad(this.player.x, this.player.z);
+    if (R.farT > 8 || (offroad && d > 50 && this.stars < 2)) {
+      this.say('reporter', 'Signal pochu… back to studio!'); R.van.remove(); this.traffic.list.splice(this.traffic.list.indexOf(R.van), 1); this.scene.remove(R.guy); this.reporter = null;
+      if (this.stars >= 2) this.reporterCD = this.time + 20;
+    }
+    if (!this.reporter && this.stars >= 2 && this.time > (this.reporterCD || 0)) this.spawnReporter();
+  }
+  spawnRoadblocks() {
+    const spots = [[8, -260], [-2, 220], [-60, -330]];
+    for (const [x, z] of spots) {
+      if (Math.hypot(x - this.player.x, z - this.player.z) < 20) continue;
+      const g = new THREE.Group();
+      for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.4), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffffff : 0xd62828 })); b.position.set(i * 2.4, 0.5, 0); g.add(b); }
+      const car = makeVehicle('car', 0xc9a86a); car.position.set(6, 0, 3); car.rotation.y = 1.4; g.add(car);
+      g.position.set(x, 0, z); this.scene.add(g);
+      const col = { type: 'box', x0: x - 9, x1: x + 9, z0: z - 1, z1: z + 1, rb: true };
+      // Buses smash through: their collision ignores roadblocks (handled by removing on contact).
+      addCollider(col);
+      this.roadblocks.push({ x, z, r: 9, mesh: g, col });
+    }
+  }
+  updateTrain(dt) {
+    this.trainT -= dt;
+    if (!this.train && this.trainT <= 0) {
+      const g = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(3, 3.6, 19), new THREE.MeshLambertMaterial({ color: 0xc9c2b0 })); c.position.set(0, 2.1, -i * 20); g.add(c);
+        const s = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.6, 19), new THREE.MeshLambertMaterial({ color: 0x7a2a6a })); s.position.set(0, 2.6, -i * 20); g.add(s);
+      }
+      this.scene.add(g);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      this.train = { mesh: g, s: dir > 0 ? 0 : 1, dir, stopT: 0 };
+      if (Math.hypot(this.player.x + 50, this.player.z + 380) < 200) this.say('civ', DIALOGUE.civ[4]);
+      if (this.M.train) this.hint('🚆 EMU varudhu! Station-la koottam!');
+    }
+    if (!this.train) return;
+    const T = this.train, path = world.trainPath;
+    const L = path.length - 1;
+    const pos = clamp(T.s, 0, 1) * L, i = Math.min(L - 1, Math.floor(pos)), f = pos - i;
+    const [ax, az] = path[i], [bx, bz] = path[i + 1];
+    const x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+    const atStation = Math.abs(z + 390) < 20;
+    if (atStation && T.stopT < 8) { T.stopT += dt; } else T.s += T.dir * dt * 0.018;
+    T.mesh.position.set(x, 0, z); T.mesh.rotation.y = Math.atan2(bx - ax, bz - az) + (T.dir > 0 ? 0 : Math.PI);
+    // Push anyone on the track.
+    // Push anyone standing on the track anywhere along the 6-car rake.
+    const back = { x: -Math.sin(T.mesh.rotation.y), z: -Math.cos(T.mesh.rotation.y) };
+    for (const o of [this.player, this.tiger]) {
+      if (o.vehicle) continue;
+      const rx = o.x - x, rz = o.z - z, along = rx * back.x + rz * back.z;
+      if (along < -10 || along > 115) continue;
+      const side = rx * back.z - rz * back.x;
+      if (Math.abs(side) < 2.5) {
+        const s = Math.sign(side) || 1; o.x += back.z * s * (2.8 - Math.abs(side)); o.z -= back.x * s * (2.8 - Math.abs(side));
+        const c = collide(o.x, o.z, 0.5, {}); o.x = c.x; o.z = c.z;
+        if (o === this.tiger && o.state !== 'drowsy' && o.state !== 'captured') o.setState('flee');
+      }
+    }
+    if (T.s < -0.05 || T.s > 1.05) { this.scene.remove(T.mesh); T.mesh.traverse(o => o.geometry?.dispose()); this.train = null; this.trainT = this.M.train ? 45 : 80 + Math.random() * 60; }
+  }
+  updateWeather(dt) {
+    const E = this.env;
+    this.rainFx.update(dt, this.camera.position, E.rain);
+    if (E.rain > 0.3) {
+      E.lightningT -= dt;
+      if (E.lightningT < 0) {
+        E.lightningT = 15 + Math.random() * 10; this.flashT = 0.5; this.lights.hemi.intensity += 1.5;
+        this.knownTiger = { x: this.tiger.x, z: this.tiger.z, t: this.time, kind: 'flash' };
+        this.thunderT = 0.6;
+      }
+      if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.setLighting(); }
+    }
+    // Sun and torch follow the player.
+    const P = this.player;
+    this.lights.sun.position.set(P.x + this.sunOffset.x, this.sunOffset.y, P.z + this.sunOffset.z);
+    this.lights.sun.target.position.set(P.x, 0, P.z); this.lights.sun.target.updateMatrixWorld();
+    if (this.lights.torch.visible) {
+      const t = this.lights.torch, y = P.vehicle ? P.vehicle.yaw : P.yaw;
+      t.position.set(P.x, P.vehicle ? 1.2 : 1.6, P.z);
+      t.target.position.set(P.x + Math.sin(y) * 20, 0, P.z + Math.cos(y) * 20); t.target.updateMatrixWorld();
+    }
+  }
+  updateChatter(dt) {
+    this.tipT -= dt; this.fwdT -= dt; this.chatT -= dt;
+    const T = this.tiger;
+    if ((this.unseenT > 25 || !this.firstTip) && this.tipT < 0 && !this.M.tutorial) {
+      this.tipT = 35; this.firstTip = true;
+      const place = placeName(T.x, T.z);
+      const who = pick(['tea', 'auto', 'civ']);
+      const lines = { tea: `Tea kadai Selvam: "Sir, ${place} pakkam puli ponadhu paathen!"`, auto: `Auto anna: "${place} side-la oru periya poonai sir!"`, civ: `Caller: "${place} kitta puli! Seekiram vaanga!"` };
+      this.say(who, lines[who]);
+      this.knownTiger = { x: T.x + (Math.random() - 0.5) * 50, z: T.z + (Math.random() - 0.5) * 50, t: this.time, kind: 'tip' };
+    }
+    if (this.stars >= 1 && this.fwdT < 0) { this.fwdT = 30; this.say('fwd', pick(DIALOGUE.fwd)); }
+    if (this.chatT < 0) {
+      this.chatT = 22 + Math.random() * 15;
+      if (Math.hypot(this.player.x + 22, this.player.z - 28) < 40) this.say('tea', pick(DIALOGUE.tea));
+      else if (this.player.vehicle?.kind === 'auto') this.say('auto', pick(DIALOGUE.auto));
+    }
+  }
+
+  // ---------- Tutorial ----------
+  layTutorialTrail() {
+    for (let i = 0; i <= 12; i++) { const k = i / 12; this.pugs.drop(100 + (130 - 100) * k, -20 + (-40 + 20) * k, 0.9, 0, true); }
+  }
+  updateTutorial() {
+    const P = this.player, T = this.tiger, s = this.tutStep;
+    const steps = [
+      { text: input.isTouch ? '1/5 · Left side drag panni gate-kku po (green marker)' : '1/5 · WASD / arrows to walk to the gate (green marker)', at: [70, 0], r: 6 },
+      { text: input.isTouch ? '2/5 · Stick-a full-aa thallu = sprint. Pugmarks kitta po' : '2/5 · Hold Shift to sprint to the pugmarks', at: [100, -20], r: 6 },
+      { text: '3/5 · Orange pugmarks follow pannu. Raja inga dhaan irukkaan', at: [T.x, T.z], r: 20 },
+      { text: input.isTouch ? '4/5 · DART button press pannu (25 m range)' : '4/5 · Press Space (or click) to fire a dart', at: null },
+      { text: input.isTouch ? '5/5 · Avan thoonguraan! NET button!' : '5/5 · He is drowsy! Press F to throw the net', at: null },
+    ];
+    const cur = steps[s]; if (!cur) return;
+    this.hud.objective(cur.text);
+    this.markers.goal(cur.at);
+    if (cur.at && Math.hypot(P.x - cur.at[0], P.z - cur.at[1]) < cur.r) { this.tutStep++; sfx.ping(); if (this.tutStep === 3) { T.setState('hide'); T.target = { hideFor: 1e9 }; } }
+    if (s === 3 && T.state === 'drowsy') { this.tutStep = 4; }
+    if (s === 4 && T.state !== 'drowsy' && T.state !== 'captured') { this.tutStep = 3; T.dose = 0.68; T.lastHit = 1e9; }
+  }
+
+  // ---------- Capture / end ----------
+  capture() {
+    const T = this.tiger;
+    T.setState('captured'); this.over = true; this.win = true; this.cutT = 0; sfx.success();
+    this.say('raja', pick(DIALOGUE.raja));
+    // Cage drops around him.
+    const cage = new THREE.Group();
+    const barM = new THREE.MeshLambertMaterial({ color: 0x333333 });
+    for (let i = -3; i <= 3; i++) for (const z of [-2.2, 2.2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 0.1), barM); b.position.set(i * 0.6, 1.4, z); cage.add(b); }
+    for (let i = -3; i <= 3; i++) for (const x of [-2, 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 0.1), barM); b.position.set(x, 1.4, i * 0.7); cage.add(b); }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.15, 4.6), barM); top.position.y = 2.8; cage.add(top);
+    cage.position.set(T.x, 8, T.z); cage.rotation.y = T.yaw + Math.PI / 2; this.scene.add(cage); this.cage = cage;
+    this.hud.objective('');
+  }
+  fail(reason) {
+    if (this.over) return;
+    this.over = true; this.win = false; this.cutT = 0; this.failReason = reason; sfx.fail();
+  }
+  updateCutscene(dt) {
+    this.cutT += dt;
+    const T = this.tiger, P = this.player;
+    if (this.cage) this.cage.position.y = Math.max(0, 8 - Math.max(0, this.cutT - 0.45) * 12);
+    T.anim(dt); this.markers.update(this, false);
+    const a = this.cutT * 0.6 + T.yaw, cx = this.win ? T.x : P.x, cz = this.win ? T.z : P.z, r = this.cutT < 0.5 ? 6.5 : 9;
+    this.camera.position.set(cx + Math.sin(a) * r, this.cutT < 0.5 ? 2.8 : 4.5, cz + Math.cos(a) * r);
+    this.camera.lookAt(cx, 1, cz);
+    this.traffic.update(dt, this); this.crowd.update(dt, this);
+    if (this.win ? this.cutT > 0.4 && !this.snapshot : false) {
+      this.renderer.render(this.scene, this.camera);
+      try { this.snapshot = this.renderer.domElement.toDataURL('image/jpeg', 0.85); } catch { this.snapshot = null; }
+    }
+    if (this.cutT > 2.6 && !this.result) {
+      setEngine(false); setIntensity(0);
+      this.result = this.win ? this.score() : { win: false, reason: this.failReason };
+      this.result.snapshot = this.snapshot; this.snapshot = null;
+      this.running = false;
+      this.onEnd?.(this.result);
+    }
+  }
+  score() {
+    const used = this.M.timer - this.timeLeft, S = this.stats;
+    let score = 10000 - used * 10 - S.darts * 150 - this.peakPanic * 30 - S.damage * 0.2;
+    const perfect = S.darts <= 3 && S.hits >= 3; if (perfect) score += 1000;
+    if (S.knockdowns === 0) score += 1500;
+    score = Math.max(0, Math.round(score));
+    const grade = score >= 10000 ? 'S' : score >= 8000 ? 'A' : score >= 5500 ? 'B' : 'C';
+    return { win: true, score, grade, time: used, darts: S.darts, hits: S.hits, peakStars: Math.min(5, Math.floor(this.peakPanic / 20)), damage: S.damage, knockdowns: S.knockdowns, perfect, place: S.place, usedBus: S.usedBus, usedAuto: S.usedAuto, rain: this.env.rain > 0.3, night: this.env.night, swim: !!this.M.swim };
+  }
+
+  // ---------- Camera ----------
+  updateCamera(dt) {
+    const P = this.player, v = P.vehicle;
+    if (input.look) { this.camYaw += input.look; this.lookIdle = 0; } else this.lookIdle += dt;
+    const followYaw = v ? (v.speed < -0.5 ? v.yaw + Math.PI : v.yaw) : P.yaw;
+    const moving = v ? Math.abs(v.speed) > 1 : P.speed > 1;
+    if (this.lookIdle > (v ? 0.6 : 1.2) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : 1.4));
+    const dist = v ? (v.kind.includes('bus') ? 18 : v.kind === 'bike' ? 7 : 10) : 6.5;
+    const h = v ? (v.kind.includes('bus') ? 8 : 4.5) : 3.3;
+    const tx = P.x - Math.sin(this.camYaw) * dist, tz = P.z - Math.cos(this.camYaw) * dist;
+    const k = Math.min(1, dt * 8);
+    this.camera.position.x += (tx - this.camera.position.x) * k;
+    this.camera.position.z += (tz - this.camera.position.z) * k;
+    this.camera.position.y += (h - this.camera.position.y) * k;
+    if (this.shakeT > 0) { this.shakeT -= dt; this.camera.position.x += (Math.random() - 0.5) * this.shakeAmt; this.camera.position.y += (Math.random() - 0.5) * this.shakeAmt; }
+    this.camera.lookAt(P.x + Math.sin(this.camYaw) * 4, v ? 1.6 : 1.5, P.z + Math.cos(this.camYaw) * 4);
+  }
+}
+
+// Map a position to the nearest named place for tips and headlines.
+export function placeName(x, z) {
+  if (inLake(x, z, 15)) return 'Otteri Lake';
+  let best = MAP.landmarks[0], bd = Infinity;
+  for (const l of MAP.landmarks) { const d = Math.hypot(l.x - x, l.z - z); if (d < bd) { bd = d; best = l; } }
+  if (bd > 120) {
+    const r = nearestRoad(x, z); if (r.dist < 20) return r.road.name;
+    if (x > MAP.zoo.x0) return 'Reserve Forest';
+    return 'Vandalur scrub';
+  }
+  return best.name;
+}
+
+// ---------- FX pools ----------
+function makePugPool(scene, n) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(32, 40, 14, 12, 0, 0, 7); g.fill();
+  for (const [x, y] of [[16, 22], [27, 14], [38, 14], [49, 22]]) { g.beginPath(); g.ellipse(x, y, 5, 7, 0, 0, 7); g.fill(); }
+  const tex = new THREE.CanvasTexture(c);
+  const geo = new THREE.PlaneGeometry(0.7, 0.7); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), n);
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  m.frustumCulled = false; m.renderOrder = 2; scene.add(m);
+  const list = []; let head = 0; const dummy = new THREE.Object3D(), col = new THREE.Color();
+  const hide = i => { dummy.position.set(0, -100, 0); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
+  for (let i = 0; i < n; i++) { list.push({ x: 0, z: 0, yaw: 0, t: -999, side: 0, fixed: false }); hide(i); }
+  return {
+    drop(x, z, yaw, t, fixed = false) {
+      const p = list[head]; const side = (head % 2 ? 1 : -1) * 0.35;
+      Object.assign(p, { x: x + Math.cos(yaw) * side, z: z - Math.sin(yaw) * side, yaw, t, fixed }); head = (head + 1) % n;
+    },
+    clear() { list.forEach((p, i) => { p.t = -999; hide(i); }); m.instanceMatrix.needsUpdate = true; },
+    update(now, life, px, pz, night) {
+      list.forEach((p, i) => {
+        const age = p.fixed ? 0 : now - p.t;
+        if (age > life || Math.abs(p.x - px) > 120 || Math.abs(p.z - pz) > 120) { hide(i); return; }
+        const k = age / life;
+        dummy.position.set(p.x, 0.09, p.z); dummy.rotation.set(0, p.yaw, 0); dummy.scale.setScalar(1 - k * 0.3); dummy.updateMatrix();
+        m.setMatrixAt(i, dummy.matrix);
+        col.setRGB(1 - k * 0.55, 0.45 - k * 0.2, 0.05).multiplyScalar(night ? 1.6 : 1); m.setColorAt(i, col);
+      });
+      m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+    },
+  };
+}
+function makeMarkers(scene) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 24), new THREE.MeshBasicMaterial({ color: 0x3cff6a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 30, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+  beam.visible = false; scene.add(beam);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
+  arrow.rotation.x = Math.PI; arrow.visible = false; scene.add(arrow);
+  const drone = new THREE.Group();
+  drone.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.8), new THREE.MeshLambertMaterial({ color: 0x222222 })));
+  for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.03, 10), new THREE.MeshBasicMaterial({ color: 0x99ccff, transparent: true, opacity: 0.6 })); r.position.set(x, 0.12, z); drone.add(r); }
+  drone.visible = false; scene.add(drone);
+  let goal = null, t = 0, droneOrigin = null;
+  return {
+    goal(at) { goal = at; },
+    droneAt(x, z) { droneOrigin = { x, z }; },
+    update(G, visible, dt = 0.016) {
+      t += dt;
+      ring.visible = !!goal; if (goal) { ring.position.set(goal[0], 0.12, goal[1]); ring.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
+      const T = G.tiger, P = G.player;
+      beam.visible = P.droneT > 0 || (G.knownTiger?.kind === 'flash' && G.time - G.knownTiger.t < 0.6);
+      if (beam.visible) beam.position.set(T.x, 15, T.z);
+      arrow.visible = visible && T.state !== 'captured';
+      if (arrow.visible) arrow.position.set(T.x, 4 + Math.sin(t * 4) * 0.3, T.z);
+      drone.visible = P.droneT > 0;
+      if (drone.visible && droneOrigin) { const k = 1 - P.droneT / 6; drone.position.set(droneOrigin.x + (T.x - droneOrigin.x) * Math.min(1, k * 1.5), 20 + Math.sin(t * 3), droneOrigin.z + (T.z - droneOrigin.z) * Math.min(1, k * 1.5)); drone.children.slice(1).forEach(r => r.rotation.y += 0.8); }
+    },
+  };
+}
+function makeRain(scene, n) {
+  const pos = new Float32Array(n * 6), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xaac4dd, transparent: true, opacity: 0.55 }));
+  lines.frustumCulled = false; lines.visible = false; scene.add(lines);
+  const drops = Array.from({ length: n }, () => [Math.random() * 60 - 30, Math.random() * 25, Math.random() * 60 - 30]);
+  return {
+    update(dt, cam, level) {
+      lines.visible = level > 0; if (!lines.visible) return;
+      const cnt = Math.floor(n * level);
+      for (let i = 0; i < n; i++) {
+        const d = drops[i]; d[1] -= dt * 28; if (d[1] < 0) { d[1] = 25; d[0] = Math.random() * 60 - 30; d[2] = Math.random() * 60 - 30; }
+        const x = cam.x + d[0], z = cam.z + d[2], y = i < cnt ? d[1] : -50;
+        const k = i * 6; pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; pos[k + 3] = x + 0.15; pos[k + 4] = y + 1.1; pos[k + 5] = z;
+      }
+      g.attributes.position.needsUpdate = true;
+    },
+  };
+}
