@@ -11,6 +11,8 @@ import { sfx, setEngine, setRain, setIntensity } from './audio.js';
 import { clamp, angDiff, mulberry32, pick, rescueNo } from './util.js';
 import { makeVehicle } from './models.js';
 import { Kit, TOOLS } from './kit.js';
+import { Cordon } from './cordon.js';
+import { inZoo } from './world.js';
 
 const DART_GEO = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 4), DART_MAT = new THREE.MeshBasicMaterial({ color: 0xff3366 });
 const BAIT_GEO = new THREE.DodecahedronGeometry(0.4, 0), BAIT_MAT = new THREE.MeshLambertMaterial({ color: 0xb03030 });
@@ -74,6 +76,14 @@ export class Game {
     if (M.sprinter) this.tiger.sprintBoost = 1.15;
     if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
     this.kit.reset(this);
+    if (M.cordon) {
+      // Start outside the cordon: walk the spawn outward until it is well clear of the zoo wall.
+      const Z = MAP.zoo, zc = [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
+      for (let k = 0; k < 60 && (inZoo(this.player.x, this.player.z) || inZoo(this.player.x + 40, this.player.z) || inZoo(this.player.x - 40, this.player.z) || inZoo(this.player.x, this.player.z + 40) || inZoo(this.player.x, this.player.z - 40)); k++) {
+        const a = Math.atan2(this.player.x - zc[0], this.player.z - zc[1]); this.player.x += Math.sin(a) * 12; this.player.z += Math.cos(a) * 12;
+      }
+      this.cordon = new Cordon(this.scene, this);
+    }
     this.traffic = new Traffic(this.scene); this.traffic.mult = M.traffic ?? 1;
     for (const p of world.parked) this.traffic.addParked(p);
     if (M.startVehicle) {
@@ -130,6 +140,7 @@ export class Game {
     (this.darts || []).forEach(d => this.scene.remove(d.mesh));
     this.darts = []; this.cage = null;
     this.pugs.clear(); this.kit.clear();
+    if (this.cordon) { this.cordon.dispose(); this.cordon = null; }
     setEngine(false); setIntensity(0); setRain(0); this.rainFx.update(0, this.camera.position, 0);
   }
 
@@ -203,6 +214,7 @@ export class Game {
     this.crowd.update(dt, G);
     this.separateFromVehicles();
     this.kit.update(dt, G);
+    if (this.cordon) { this.cordon.update(dt, G); this.updateCordonObjective(); }
     this.updateDarts(dt);
     this.updatePanic(dt);
     this.updateReporter(dt);
@@ -261,6 +273,7 @@ export class Game {
     if (consume('bait')) this.dropBait();
     if (consume('map')) this.hud.toggleBigMap();
     if (consume('call')) this.kit.callVehicle(this);
+    if (consume('sneak')) { P.sneak = !P.sneak; this.hint(P.sneak ? '🤫 Sneaking: slow, quiet, hard to see' : '🏃 Normal pace'); }
     for (const id of Object.keys(TOOLS)) if (consume('tool:' + id)) this.kit.use(id, this);
   }
   action() {
@@ -520,6 +533,12 @@ export class Game {
       if (Math.hypot(this.player.x + 22, this.player.z - 28) < 40) this.say('tea', pick(DIALOGUE.tea));
       else if (this.player.vehicle?.kind === 'auto') this.say('auto', pick(DIALOGUE.auto));
     }
+  }
+
+  updateCordonObjective() {
+    const T = this.tiger, C = this.cordon;
+    this.hud.objective(!C.inside ? (input.isTouch ? '1/3 · Sneak (🤫) past the cordon into the zoo. Stay out of the red cones, 🧨 to distract.' : '1/3 · Sneak (C) past the cordon into the zoo. Stay out of the red cones, 6 = 🧨 distract.')
+      : T.state === 'drowsy' ? '3/3 · NET him now!' : '2/3 · Find and dart Raja. Patrols still sweep the edge.');
   }
 
   // ---------- Tutorial ----------

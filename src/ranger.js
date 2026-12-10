@@ -105,7 +105,9 @@ export function makeRanger() {
   const root = new THREE.Group(); root.add(mesh);
   const B = sk.bones;
   let phase = 0, t = 0, lookT = 0, look = 0;
-  root.userData.animate = (dt, speed, aiming, knocked) => {
+  let crouch = 0, applied = [];
+  root.userData.animate = (dt, speed, aiming, knocked, sneak = false) => {
+    for (const [b, v] of applied) b.rotation.x -= v; applied = []; // undo last frame's crouch so smoothing sees clean poses
     t += dt;
     const k = Math.min(1, dt * 12), run = clamp((speed - 2) / 5, 0, 1), moving = speed > 0.15;
     phase += dt * Math.PI * 2 * (moving ? 0.85 + speed * 0.2 : 0);
@@ -135,6 +137,14 @@ export function makeRanger() {
       rot(B.upperArmL, s * armAmp, 0, 0.1 + breath, k); rot(B.foreArmL, -(0.15 + 1.1 * run) - (moving ? Math.max(0, s) * 0.3 : 0), 0, 0, k);
       // Right arm carries the rifle across the chest.
       rot(B.upperArmR, -0.35 - s * armAmp * 0.4, 0, -0.18, k); rot(B.foreArmR, -1.15, 0.5, 0, k); rot(B.handR, -0.3, 0, 0.6, k);
+    }
+    // Sneak crouch: bent knees, lowered hips, forward lean.
+    crouch += ((sneak ? 1 : 0) - crouch) * Math.min(1, dt * 8);
+    if (crouch > 0.01) {
+      B.hips.position.y -= 0.28 * crouch;
+      const offs = [[B.spine, 0.45], [B.head, -0.3]];
+      for (const side of ['L', 'R']) offs.push([B['thigh' + side], -0.7], [B['shin' + side], 1.0], [B['foot' + side], -0.3]);
+      for (const [b, v] of offs) { b.rotation.x += v * crouch; applied.push([b, v * crouch]); }
     }
     root.rotation.x = knocked ? -1.45 : 0; root.position.y = knocked ? 0.25 : 0;
   };

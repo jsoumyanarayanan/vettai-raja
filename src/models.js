@@ -87,6 +87,7 @@ export function makePerson(role = 'civ', seed = Math.random()) {
   if (role === 'police') { top = mat(0xc9a86a); bottom = mat(0xc9a86a); }
   if (role === 'reporter') { top = mat(0xd8d8d8); bottom = mat(0x222244); }
   if (role === 'pilgrim') { top = mat(0x111111); bottom = mat(0x111111); }
+  if (role === 'crpf') { top = mat(0x4b5320); bottom = mat(0x4b5320); }
   const lungi = (role === 'civ' && seed > 0.55) || role === 'pilgrim';
   const legs = [];
   for (const x of [-0.13, 0.13]) {
@@ -107,6 +108,7 @@ export function makePerson(role = 'civ', seed = Math.random()) {
   const head = part(box(0.32, 0.36, 0.32), sk, 0, 1.78, 0, root);
   part(box(0.34, 0.12, 0.34), hair, 0, 0.17, -0.01, head);
   if (role === 'ranger' || role === 'police') part(cyl(0.22, 0.22, 0.1, 8), role === 'ranger' ? mat(0x4b5a26) : mat(0xc9a86a), 0, 0.25, 0, head);
+  if (role === 'crpf') { part(box(0.36, 0.1, 0.36), mat(0x2a2a3a), 0.02, 0.22, 0, head); part(box(0.54, 0.5, 0.34), mat(0x2f3a1e), 0, 1.25, 0, root); } // beret + vest
   if (role === 'ranger') { // dart rifle
     const gun = part(box(0.08, 0.1, 0.9), mat(0x222222), 0.05, -0.6, 0.35, arms[1]);
     root.userData.gun = gun;
@@ -219,6 +221,38 @@ export function makeVehicleBaked(kind, color) {
 }
 
 // --- Scenery -----------------------------------------------------------
+// Kumki elephant with its mahout.
+export function makeElephant() {
+  const g = new THREE.Group(), grey = mat(0x6f6a66), dark = mat(0x5a5551);
+  const body = part(sph(1, 10), grey, 0, 2.1, 0, g); body.scale.set(1.25, 1.15, 1.9);
+  for (const [x, z] of [[-0.75, 1.1], [0.75, 1.1], [-0.75, -1.1], [0.75, -1.1]]) part(cyl(0.38, 0.42, 1.8, 8), dark, x, 0.9, z, g);
+  const head = part(sph(0.85, 10), grey, 0, 2.7, 2.0, g); head.scale.set(1, 1.05, 0.95);
+  for (const s of [-1, 1]) { const ear = part(sph(0.8, 8), dark, s * 0.95, 2.75, 1.7, g); ear.scale.set(0.12, 1, 0.9); }
+  let y = 2.3, z = 2.75;
+  for (let i = 0; i < 6; i++) { const r = 0.3 - i * 0.035; const seg = part(cyl(r, r - 0.03, 0.45, 8), grey, 0, y, z, g); seg.rotation.x = 0.15 + i * 0.12; y -= 0.38; z += 0.08; }
+  for (const s of [-1, 1]) { const t = part(cyl(0.06, 0.09, 0.8, 6), mat(0xf3eee2), s * 0.32, 2.15, 2.55, g); t.rotation.x = 1.2; }
+  part(box(1.6, 0.12, 1.4), mat(0xa0302a), 0, 3.25, 0.2, g);                       // saddle cloth
+  const rope = part(box(2.6, 0.08, 0.08), mat(0x7a5a2a), 0, 2.4, 0.9, g); void rope;
+  const mahout = makePerson('civ', 0.62); mahout.position.set(0, 3.3, 0.9); mahout.scale.setScalar(0.95); g.add(mahout);
+  return g;
+}
+export function makeGoat(color = 0xf2efe8) {
+  const g = new THREE.Group(), c = mat(color);
+  part(box(0.35, 0.3, 0.7), c, 0, 0.55, 0, g);
+  for (const [x, z] of [[-0.12, 0.25], [0.12, 0.25], [-0.12, -0.25], [0.12, -0.25]]) part(box(0.07, 0.4, 0.07), c, x, 0.2, z, g);
+  part(box(0.2, 0.22, 0.3), c, 0, 0.78, 0.42, g); part(box(0.04, 0.15, 0.04), mat(0x4a4038), -0.06, 0.95, 0.38, g); part(box(0.04, 0.15, 0.04), mat(0x4a4038), 0.06, 0.95, 0.38, g);
+  return g;
+}
+export function makeDog() {
+  const g = new THREE.Group(), c = mat(0x2b2118), tan = mat(0xb07a3e);
+  part(box(0.28, 0.3, 0.75), c, 0, 0.55, 0, g);
+  for (const [x, z] of [[-0.1, 0.28], [0.1, 0.28], [-0.1, -0.28], [0.1, -0.28]]) part(box(0.07, 0.42, 0.07), tan, x, 0.21, z, g);
+  part(box(0.22, 0.24, 0.32), c, 0, 0.78, 0.45, g); part(box(0.14, 0.12, 0.18), tan, 0, 0.72, 0.65, g);
+  part(box(0.06, 0.14, 0.04), c, -0.07, 0.95, 0.4, g); part(box(0.06, 0.14, 0.04), c, 0.07, 0.95, 0.4, g);
+  const tail = part(box(0.05, 0.05, 0.35), c, 0, 0.7, -0.5, g); tail.rotation.x = -0.6;
+  return g;
+}
+
 export function makeTree(kind, rnd) {
   const g = new THREE.Group();
   if (kind === 'palm') {

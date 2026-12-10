@@ -19,6 +19,9 @@ export class Tiger {
     this.pugDist = 0; this.roarT = 5; this.lured = null; this.eatT = 0;
     this.sprintT = 0; this.drowsyT = 0; this.chargeT = 0; this.swatted = false;
     this.inWater = false; this.spotted = false; this.lastSeenPos = { x, z };
+    // Escaped-animal condition: an injured foreleg (limp, no full gallop), rising hunger and thirst.
+    this.injured = opts.injured ?? true; this.hunger = opts.hunger ?? 55; this.thirst = opts.thirst ?? 45;
+    this.need = null; this.drinkT = 0;
     this.zzz = makeZzz(); scene.add(this.zzz);
     this.place();
   }
@@ -36,6 +39,8 @@ export class Tiger {
       let s = (wantFar ? dThreat : -Math.abs(dThreat - 60)) * 0.02 + (preferCover ? w.cover * 3 : 0) - dSelf * 0.004 + Math.random();
       if (this.escape) s -= Math.hypot(w.x - this.escape[0], w.z - this.escape[1]) * 0.012;
       if (w.shore && this.swim) s += 1.5;
+      if (this.avoid) for (const [ax, az, ar] of this.avoid) if (Math.hypot(w.x - ax, w.z - az) < ar) s -= 3; // searchlights, checkpoints, crowds
+      if (this.injured) s += w.cover * 1.2;
       if (s > bs) { bs = s; best = w; }
     }
     return best || { x: this.x + (Math.random() - 0.5) * 80, z: this.z + (Math.random() - 0.5) * 80 };
@@ -69,9 +74,26 @@ export class Tiger {
     this.panic = clamp(this.panic + (nearVeh ? 5 : -2) * dt, 0, 100);
     if (G.hornAt && Math.hypot(G.hornAt.x - this.x, G.hornAt.z - this.z) < G.hornAt.r) this.panic = clamp(this.panic + 10, 0, 100);
 
-    // Bait lure check (not while fleeing hard).
+    // Needs: thirst climbs faster in the midday heat, hunger steadily; both make him bolder and more predictable.
+    const heat = env.tod === 'noon' ? 1.6 : env.night ? 0.6 : 1;
+    this.thirst = Math.min(100, this.thirst + dt * 0.45 * heat); this.hunger = Math.min(100, this.hunger + dt * 0.2);
+    // Lights and observers he avoids (cordon towers, guards, ranger torches).
+    this.avoid = G.cordon ? G.cordon.obs.filter(o => o.type !== 'drone').map(o => [o.x, o.z, o.type === 'tower' ? 40 : 22]) : null;
+    if (['roam', 'hide'].includes(this.state) && !this.lured) {
+      if (this.thirst > 65 && !this.target?.water) { // head for the nearest real water body
+        const wp = nearestWater(this.x, this.z); if (wp) { this.need = 'water'; if (!this.toldWater) { this.toldWater = true; G.say('boss', 'Avanukku thaagam. Ippo thanni pakkam dhaan poovaan: lake, kuttai ellaam paaru.'); } this.state = 'roam'; this.target = { x: wp[0], z: wp[1], water: true }; this.stateT = 0; }
+      } else if (env.tod === 'noon' && this.state === 'roam' && this.thirst < 65 && this.panic < 30 && world.coverAt(this.x, this.z) > 0.4 && Math.random() < dt * 0.05) {
+        this.setState('hide'); this.target = { hideFor: 25 + Math.random() * 20 };      // midday rest in dense shade
+      }
+    }
+    if (this.need === 'water' && this.target?.water && Math.hypot(this.target.x - this.x, this.target.z - this.z) < 5) {
+      this.drinkT += dt; this.speed = 0;
+      if (this.drinkT > 7) { this.thirst = 0; this.drinkT = 0; this.need = null; this.target = null; }
+    }
+    // Bait lure check (not while fleeing hard). Hunger widens the lure radius.
     if (!this.lured && ['roam', 'stalk', 'hide'].includes(this.state)) {
-      for (const b of G.baits) if (!b.eaten && Math.hypot(b.x - this.x, b.z - this.z) < 40) { this.lured = b; G.say('boss', 'Bait vela seyyudhu! Ready-aa iru.'); break; }
+      const lureR = 30 + this.hunger * 0.6;
+      for (const b of G.baits) if (!b.eaten && Math.hypot(b.x - this.x, b.z - this.z) < lureR) { this.lured = b; G.say('boss', 'Bait vela seyyudhu! Ready-aa iru.'); break; }
     }
 
     const st = this.state;
@@ -82,8 +104,8 @@ export class Tiger {
       else { this.eatT += dt; desiredSpeed = 0; if (this.eatT > 5) { b.eaten = true; this.lured = null; this.eatT = 0; this.panic = 10; } }
       if (aware && dist < 6) { this.lured = null; this.setState('flee'); }
     } else if (st === 'roam') {
-      if (!this.target || Math.hypot(this.target.x - this.x, this.target.z - this.z) < 4 || this.stateT > 25) { this.target = this.pickWaypoint(px, pz, false, true); this.stateT = 0; }
-      tx = this.target.x; tz = this.target.z; desiredSpeed = SPEED.walk;
+      if (!this.target || (!this.target.water && Math.hypot(this.target.x - this.x, this.target.z - this.z) < 4) || (!this.target.water && this.stateT > 25)) { this.target = this.pickWaypoint(px, pz, false, true); this.stateT = 0; }
+      tx = this.target.x; tz = this.target.z; desiredSpeed = this.drinkT > 0 ? 0 : SPEED.walk * (this.hunger > 85 ? 0.8 : 1);
       if (aware && dist < 45) this.setState(this.panic < 40 ? 'stalk' : 'flee');
     } else if (st === 'stalk') {
       // Follow the player at 15–25 m, low crouch.
@@ -108,12 +130,12 @@ export class Tiger {
       }
       tx = this.target.x; tz = this.target.z;
       const sprinting = this.stamina > 20 && (dist < 30 || this.panic > 70);
-      desiredSpeed = (sprinting ? SPEED.sprint : SPEED.trot) * (this.sprintBoost || 1);
+      desiredSpeed = (sprinting ? (this.injured ? 11 : SPEED.sprint) : SPEED.trot) * (this.sprintBoost || 1);
       this.stamina = clamp(this.stamina + (sprinting ? -20 : 8) * dt, 0, 100);
       if (this.stamina < 20 && dist > 25) this.setState(world.coverAt(this.x, this.z) > 0.3 ? 'hide' : 'roam');
       if (dist > 120 && this.stateT > 8) this.setState('hide');
       // Cornered: player close and the escape probe is blocked.
-      if (dist < 12 && this.stateT > 2 && this.blockedT > 0.6) this.setState('charge');
+      if (dist < (this.injured ? 15 : 12) && this.stateT > 2 && this.blockedT > (this.injured ? 0.3 : 0.6)) this.setState('charge'); // cornered and hurting: quicker to bluff-charge
       if (this.roarT <= 0 && dist < 60) { sfx.roar(dist); this.roarAnim = 1.3; this.roarT = 6 + Math.random() * 6; G.onRoar(this); }
     } else if (st === 'charge') {
       this.chargeT += dt;
@@ -182,7 +204,7 @@ export class Tiger {
       const d = Math.atan2(Math.sin(want), Math.cos(want));
       this.lookYaw += (clamp(d, -0.9, 0.9) * (Math.hypot(G.player.x - this.x, G.player.z - this.z) < 40 ? 1 : 0) - this.lookYaw) * Math.min(1, dt * 3);
     } else this.lookYaw *= 0.9;
-    this.mesh.userData.animate(dt, this.speed, s, { drowsyT: this.drowsyT, roar: this.roarAnim > 0, lookYaw: this.lookYaw });
+    this.mesh.userData.animate(dt, this.speed, s, { drowsyT: this.drowsyT, roar: this.roarAnim > 0, lookYaw: this.lookYaw, limp: this.injured, drink: this.drinkT > 0 });
     const lying = (s === 'drowsy' && this.drowsyT > 8) || s === 'captured';
     if (this.inWater) this.mesh.position.y = -0.75;
     this.zzz.visible = lying; this.zzz.position.set(this.x, 2.4 + Math.sin(this.t * 2) * 0.3, this.z);
@@ -199,6 +221,14 @@ export class Tiger {
     if (this.state !== 'drowsy' && this.dose < 1) this.setState(this.panic > 30 || Math.random() < 0.7 ? 'flee' : 'charge');
     return d;
   }
+}
+
+function nearestWater(x, z) {
+  const polys = MAP.waterPolys || [[[MAP.lake.x - MAP.lake.rx, MAP.lake.z], [MAP.lake.x + MAP.lake.rx, MAP.lake.z]]];
+  let best = null, bd = 600;
+  for (const p of polys) for (const q of p) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } }
+  if (!best) return null;
+  const a = Math.atan2(x - best[0], z - best[1]); return [best[0] + Math.sin(a) * 3, best[1] + Math.cos(a) * 3]; // stand on the bank
 }
 
 function makeZzz() {

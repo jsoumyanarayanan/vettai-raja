@@ -3,7 +3,7 @@
 // police barricades on forest-edge roads, a KCBT diversion and public safety boards.
 import * as THREE from 'three';
 import { MAP } from './data.js';
-import { makePerson, makeVehicle, makeLabelSprite, mat, bake } from './models.js';
+import { makePerson, makeVehicle, makeLabelSprite, mat, bake, makeElephant, makeGoat, makeDog } from './models.js';
 
 // Static props become one vertex-coloured mesh each (keeps phones under ~120 draw calls).
 function baked(group) { group.updateMatrixWorld(true); const m = bake(group); m.position.copy(group.position); m.rotation.copy(group.rotation); m.castShadow = false; return m; }
@@ -76,6 +76,8 @@ export function buildAmbience(scene, quality) {
     }
     if (quality.low) A.torches.splice(-2); // shortcut: phones get one torch per team, upgrade if GPUs allow
     team.position.set(x, 0, z); scene.add(team); A.teams.push(team);
+    if (A.teams.length === 1) { const l = makeLabelSprite('🐾 NILGIRIS CAPTURE TEAM', '#fff', 'rgba(47,93,42,0.92)', 0.5); l.position.set(x, 3.4, z); scene.add(l); }
+    if (A.teams.length === 3) { const l = makeLabelSprite('🛩️ UNIVERSITY DRONE TEAM', '#fff', 'rgba(40,70,140,0.92)', 0.45); l.position.set(x, 3.4, z); scene.add(l); }
   }
   // Camera traps strapped to trees along trails (blinking red LED).
   const ledMat = new THREE.MeshBasicMaterial({ color: 0xff2020 });
@@ -93,10 +95,45 @@ export function buildAmbience(scene, quality) {
     const g = new THREE.Group(), bar = mat(0x2d2d2d);
     for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 0.08), bar); b.position.set(i * 0.45, 1.1, s * 1.2); g.add(b); }
     const top = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 2.5), bar); top.position.y = 2.2; g.add(top);
-    const meat = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), mat(0xa03030)); meat.position.y = 0.3; g.add(meat);
+    const goat = makeGoat(); goat.rotation.y = Math.random() * 6; g.add(goat); // live-goat bait, as reported
     g.position.set(x, 0, z); scene.add(baked(g));
-    const l = makeLabelSprite('Bait cage · do not approach', '#fff', 'rgba(60,60,60,0.85)', 0.35); l.position.set(x, 3, z); scene.add(l);
+    const l = makeLabelSprite('Trap cage · empty for days', '#fff', 'rgba(60,60,60,0.85)', 0.35); l.position.set(x, 3, z); scene.add(l);
   }
+  // Capture experts: kumki elephants with mahouts, five vet darting units, sniffer-dog units, CRPF posts.
+  for (const k of [0.3, 0.62]) {
+    const [x, z] = inward(k, 60); if (!free([x, z])) continue;
+    const e = makeElephant(); e.position.set(x, 0, z); e.rotation.y = Math.random() * 6.28; scene.add(baked(e));
+    const l = makeLabelSprite('🐘 KUMKI ELEPHANT TEAM', '#fff', 'rgba(110,80,40,0.92)', 0.5); l.position.set(x, 5.2, z); scene.add(l);
+    addCollider({ type: 'circle', x, z, r: 2.2 });
+  }
+  for (let i = 0; i < 5; i++) {
+    const [x, z] = inward(0.08 + i * 0.19, -40); if (!free([x, z])) continue;
+    const v = makeVehicle('car', 0xffffff); v.position.set(x, 0, z); v.rotation.y = Math.random() * 6.28; scene.add(baked(v));
+    const l = makeLabelSprite(`🩺 VET DARTING UNIT ${i + 1}`, '#fff', 'rgba(20,110,60,0.92)', 0.42); l.position.set(x, 3, z); scene.add(l);
+    addCollider({ type: 'circle', x, z, r: 2 });
+  }
+  for (const k of [0.18, 0.5, 0.85]) {
+    const [x, z] = inward(k, -25); if (!free([x, z])) continue;
+    const grp = new THREE.Group(); const h = makePerson('police', 0.4); grp.add(h); const d = makeDog(); d.position.set(0.9, 0, 0.4); grp.add(d);
+    grp.position.set(x, 0, z); grp.rotation.y = Math.random() * 6.28; scene.add(baked(grp));
+  }
+  for (const k of [0.12, 0.42, 0.7, 0.95]) {
+    const [x, z] = inward(k, -55); if (!free([x, z])) continue;
+    const grp = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const c = makePerson('crpf', 0.3 + i * 0.2); c.position.set(i * 1.4 - 1.4, 0, 0); c.rotation.y = (i - 1) * 0.6; grp.add(c); }
+    for (let i = -1; i <= 1; i++) { const sb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.6), mat(0x9a8a62)); sb.position.set(i * 1.25, 0.3, 1.2); grp.add(sb); } // sandbag line
+    grp.position.set(x, 0, z); grp.rotation.y = Math.atan2(zc[0] - x, zc[1] - z); scene.add(baked(grp));
+    const l = makeLabelSprite('CRPF', '#fff', 'rgba(60,70,30,0.92)', 0.45); l.position.set(x, 2.8, z); scene.add(l);
+  }
+  // Armed police patrol jeep shuttling along the forest-edge road.
+  const patrolRoad = edgeRoads.length ? MAP.roads.find(r => r.kind !== 'local' && r.kind !== 'path' && r.pts.some(p => Math.hypot(p[0] - edgeRoads[0][0], p[1] - edgeRoads[0][1]) < 200)) : null;
+  if (patrolRoad) {
+    const jeep = baked(makeVehicle('jeep')); scene.add(jeep);
+    const tag = makeLabelSprite('🚓 POLICE PATROL', '#fff', 'rgba(30,60,160,0.9)', 0.4); jeep.add(tag); tag.position.y = 3.2;
+    const P = patrolRoad.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    A.patrol = { jeep, P, cum, len: cum.at(-1), s: 0, dir: 1 };
+  }
+
   // Thermal drones circling over the scrub.
   const dGeo = new THREE.BoxGeometry(0.9, 0.22, 0.9), rGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.03, 10);
   for (let i = 0; i < 4; i++) {
@@ -117,6 +154,12 @@ export function buildAmbience(scene, quality) {
         const on = Math.sin(t * 6 + d.r) > 0.6; d.lights[0].visible = on; d.lights[1].visible = !on;
       }
       const blink = Math.sin(t * 3) > 0.85; for (const l of A.leds) l.visible = blink;
+      if (A.patrol) { // shuttle back and forth at ~30 km/h
+        const p = A.patrol; p.s += p.dir * 0.14; if (p.s > p.len || p.s < 0) { p.dir *= -1; p.s = Math.max(0, Math.min(p.len, p.s)); }
+        let i = 1; while (i < p.cum.length - 1 && p.cum[i] < p.s) i++;
+        const [ax, az] = p.P[i - 1], [bx, bz] = p.P[i], k = (p.s - p.cum[i - 1]) / ((p.cum[i] - p.cum[i - 1]) || 1);
+        p.jeep.position.set(ax + (bx - ax) * k, 0, az + (bz - az) * k); p.jeep.rotation.y = Math.atan2(bx - ax, bz - az) + (p.dir < 0 ? Math.PI : 0);
+      }
       for (const tl of A.torches) tl.intensity = env.night ? 25 : env.tod === 'dusk' ? 6 : 0;
       for (const team of A.teams) team.children.forEach((c, i) => { if (c.isGroup) c.rotation.y += Math.sin(t * 0.3 + i) * 0.003; });
     },

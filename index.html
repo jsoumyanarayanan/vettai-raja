@@ -54,7 +54,7 @@ button { font: inherit; cursor: pointer; }
 #doseTrack::before { left: 34%; } #doseTrack::after { left: 68%; }
 #dosebar.full #dose { background: #3cff6a; animation: blink .4s infinite; }
 #vehInfo { position: absolute; left: 50%; bottom: calc(82px + var(--safe-b)); transform: translateX(-50%); font-size: 13px; font-weight: 700; text-shadow: 0 1px 3px #000; white-space: nowrap; }
-#objective { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); background: rgba(46,139,87,.85); padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 14px; max-width: 86vw; text-align: center; }
+#objective { position: absolute; left: 50%; top: 140px; transform: translateX(-50%); background: rgba(46,139,87,.85); padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 14px; max-width: 86vw; text-align: center; }
 #objective:empty { display: none; }
 #toast { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); background: rgba(0,0,0,.72); padding: 10px 16px; border-radius: 12px; font-weight: 700; max-width: 80vw; text-align: center; font-size: 15px; }
 #popup { position: absolute; right: calc(10px + var(--safe-r)); top: 138px; width: min(300px, 62vw); background: #fff; color: #111; border-radius: 14px; padding: 8px 12px; box-shadow: 0 6px 18px rgba(0,0,0,.4); animation: slide .3s ease-out; font-size: 14px; }
@@ -79,11 +79,15 @@ button { font: inherit; cursor: pointer; }
 #btnDrone { width: 54px; height: 54px; right: calc(118px + var(--safe-r)); bottom: calc(112px + var(--safe-b)); font-size: 20px; }
 #btnDrone.cd { opacity: .5; } #btnDrone.off { opacity: .25; }
 #droneCd { position: absolute; font-size: 12px; bottom: -2px; }
-#btnReload { width: 46px; height: 46px; right: calc(186px + var(--safe-r)); bottom: calc(96px + var(--safe-b)); font-size: 18px; }
+#btnReload { width: 40px; height: 40px; right: calc(58px + var(--safe-r)); top: 88px; font-size: 16px; }
 #btnHorn { width: 54px; height: 54px; right: calc(186px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); font-size: 20px; }
 #btnPause { width: 40px; height: 40px; right: calc(10px + var(--safe-r)); top: 88px; font-size: 16px; }
 #btnMap { width: 40px; height: 40px; left: calc(148px + var(--safe-l)); top: 10px; font-size: 16px; }
 #btnCall { width: 54px; height: 54px; right: calc(204px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); background: rgba(47,93,42,.8); font-size: 20px; }
+#btnSneak { width: 54px; height: 54px; right: calc(204px + var(--safe-r)); bottom: calc(96px + var(--safe-b)); font-size: 22px; }
+#btnSneak.on { background: rgba(60,60,160,.85); }
+#stealth { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); background: var(--panel); padding: 4px 12px; border-radius: 10px; font-weight: 800; font-size: 13px; text-align: center; min-width: 170px; }
+#stealth .bar { margin-top: 3px; } #stealthBar { background: #ffcc00; } #stealth.seen #stealthBar { background: #ff3030; }
 #btnCall.cd { opacity: .5; } #btnCall span { font-size: 11px; }
 #toolbar { position: absolute; left: calc(150px + var(--safe-l)); top: 58px; display: flex; gap: 6px; pointer-events: none; }
 #controls #toolbar .btn { position: relative; width: 44px; height: 44px; font-size: 18px; border-radius: 12px; }
@@ -136,11 +140,12 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <div id="topr"><div id="timer">0:00</div><div id="ghost" class="hidden"></div><div id="kit"><span id="ammo"></span><span id="nets"></span><span id="baits"></span></div></div>
     <div id="ticker" class="hidden"><b>PULI TV LIVE</b><span id="tickerText"></span></div>
     <div id="objective"></div>
+    <div id="stealth" class="hidden"><span id="stealthTxt"></span><div class="bar"><i id="stealthBar"></i></div></div>
     <div id="toast" class="hidden" aria-live="polite"></div>
     <div id="popup" class="hidden" aria-live="polite"></div>
     <div id="vehInfo"></div>
     <div id="dosebar"><div id="tstate"></div><div id="doseTrack"><div id="dose"></div></div></div>
-    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net · B bait · E vehicle · V call jeep · Q drone · 1–5 tools · H horn · R reload · M map · P pause</div>
+    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone · 1–6 tools · H horn · R reload · M map · P pause</div>
     <div id="roar"></div><div id="hurt"></div><div id="hitm"></div>
   </div>
   <div id="controls" class="hidden">
@@ -154,12 +159,14 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <button class="btn" id="btnPause" data-act="pause" aria-label="Pause">⏸</button>
     <button class="btn" id="btnMap" data-act="map" aria-label="Map">🗺️</button>
     <button class="btn" id="btnCall" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
+    <button class="btn hidden" id="btnSneak" data-act="sneak" aria-label="Sneak">🤫</button>
     <div id="toolbar">
       <button class="btn tool" data-act="tool:camtrap" aria-label="Camera trap">📷<i></i></button>
       <button class="btn tool" data-act="tool:cage" aria-label="Cage trap">🪤<i></i></button>
       <button class="btn tool" data-act="tool:flare" aria-label="Flare">🎆<i></i></button>
       <button class="btn tool" data-act="tool:thermal" aria-label="Thermal goggles">🌡️<i></i></button>
       <button class="btn tool" data-act="tool:megaphone" aria-label="Megaphone">📢<i></i></button>
+      <button class="btn tool" data-act="tool:cracker" aria-label="Firecracker">🧨<i></i></button>
     </div>
   </div>
   <div id="bigmapWrap" class="hidden" data-act="map"><canvas id="bigmap" width="640" height="640"></canvas></div>

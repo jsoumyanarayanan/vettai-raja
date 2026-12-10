@@ -7,17 +7,21 @@ import { makeLabelSprite, mat } from './models.js';
 import { sfx } from './audio.js';
 import { mulberry32 } from './util.js';
 
+// Sound only: harmless if the run ends first.
+const setTimeoutSafe = (f, ms) => setTimeout(f, ms);
+
 export const TOOLS = {
   camtrap: { icon: '📷', name: 'Camera trap', key: 'Digit1' },
   cage: { icon: '🪤', name: 'Cage trap', key: 'Digit2' },
   flare: { icon: '🎆', name: 'Flare', key: 'Digit3' },
   thermal: { icon: '🌡️', name: 'Thermal goggles', key: 'Digit4' },
   megaphone: { icon: '📢', name: 'Megaphone', key: 'Digit5' },
+  cracker: { icon: '🧨', name: 'Firecracker', key: 'Digit6' },
 };
-export const START_KIT = { camtrap: 3, cage: 2, flare: 3, thermal: 2, megaphone: 2 };
+export const START_KIT = { camtrap: 3, cage: 2, flare: 3, thermal: 2, megaphone: 2, cracker: 4 };
 const LOOT = [
   { reserve: 12, nets: 2, baits: 3, text: '💉 +12 darts · 🕸️ +2 nets · 🍖 +3 bait' },
-  { reserve: 18, camtrap: 2, flare: 2, text: '💉 +18 darts · 📷 +2 camera traps · 🎆 +2 flares' },
+  { reserve: 18, camtrap: 2, flare: 2, cracker: 2, text: '💉 +18 darts · 📷 +2 camera traps · 🎆 +2 flares · 🧨 +2 crackers' },
   { reserve: 12, cage: 1, baits: 4, thermal: 1, text: '💉 +12 darts · 🪤 cage trap · 🍖 +4 bait · 🌡️ thermal' },
   { reserve: 24, nets: 3, megaphone: 1, drone: true, text: '💉 +24 darts · 🕸️ +3 nets · 📢 megaphone · 🛸 drone recharged' },
 ];
@@ -151,9 +155,18 @@ export class Kit {
         T.setState('flee'); const a = Math.atan2(T.x - fx, T.z - fz); T.target = { x: T.x + Math.sin(a) * 80, z: T.z + Math.cos(a) * 80 };
       }
       G.panic = Math.max(0, G.panic - 8);
+      if (G.cordon) G.cordon.distract(fx, fz, 90);
       G.hint('🎆 Flare! Raja moves away from the light, crowd calms down.');
     } else if (id === 'thermal') {
       P.thermalT = 45; G.hint('🌡️ Thermal goggles ON for 45 s: Raja shows live on the map and through walls.');
+    } else if (id === 'cracker') {
+      // Lob it ~18 m ahead: a loud bang that pulls nearby guards over to look.
+      const x = P.x + Math.sin(P.yaw) * 18, z = P.z + Math.cos(P.yaw) * 18;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f })); m.position.set(x, 0.3, z); this.scene.add(m);
+      const light = new THREE.PointLight(0xffc040, 30, 25); light.position.set(x, 2, z); this.scene.add(light);
+      this.flares.push({ mesh: m, light, t: 1.2 }); sfx.crash(); setTimeoutSafe(() => sfx.crash(), 180);
+      const n = G.cordon ? G.cordon.distract(x, z, 80) : 0;
+      G.hint(n ? `🧨 Bang! ${n} guard${n > 1 ? 's' : ''} going to check. Move now!` : '🧨 Bang! (nobody around to fool)');
     } else if (id === 'megaphone') {
       G.panic = Math.max(0, G.panic - 25); sfx.horn();
       G.say('boss', '📢 "Makkale, bayapadaadheenga! Forest team inga irukku. Veetukulla irunga."');

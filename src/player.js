@@ -40,7 +40,7 @@ export class Player {
     let target = 0;
     if (mag > 0.1) {
       const sprint = inp.sprint; // Vetri never runs out of energy
-      target = sprint ? 7 : mag > 0.6 ? 4.5 : 2;
+      target = this.sneak ? 1.7 * mag : sprint ? 7 : mag > 0.6 ? 4.5 : 2;
       // Camera-relative movement.
       const camYaw = G.camYaw;
       const want = camYaw + Math.atan2(-mv.x, mv.y); // camYaw = camera forward heading
@@ -57,7 +57,7 @@ export class Player {
       else G.hint('Otteri-la neenthamudiyaadhu! Bait use pannu.');
     }
     this.mesh.position.set(this.x, 0, this.z); this.mesh.rotation.y = this.yaw;
-    this.mesh.userData.animate(dt, this.speed, this.aimT > 0, false);
+    this.mesh.userData.animate(dt, this.speed, this.aimT > 0, false, this.sneak);
   }
   enter(v, scene) {
     this.vehicle = v; v.ai = 'player'; v.lane = null; this.mesh.visible = false; void scene;

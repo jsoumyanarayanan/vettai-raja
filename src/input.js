@@ -11,7 +11,7 @@ export const input = {
 const keyMap = {
   KeyE: 'enter', KeyF: 'net', Space: 'fire', KeyQ: 'drone', KeyH: 'horn',
   KeyR: 'reload', KeyB: 'bait', KeyN: 'net', KeyM: 'map', Escape: 'pause', KeyP: 'pause', KeyT: 'torch', KeyV: 'call',
-  Digit1: 'tool:camtrap', Digit2: 'tool:cage', Digit3: 'tool:flare', Digit4: 'tool:thermal', Digit5: 'tool:megaphone',
+  Digit1: 'tool:camtrap', Digit2: 'tool:cage', Digit3: 'tool:flare', Digit4: 'tool:thermal', Digit5: 'tool:megaphone', Digit6: 'tool:cracker', KeyC: 'sneak',
 };
 const keys = new Set();
 

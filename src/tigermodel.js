@@ -204,8 +204,9 @@ export function makeRealTiger(quality) {
       const A = moving ? gait.amp : 0;
       const a = sw ? -A + 2 * A * (0.5 - 0.5 * Math.cos(Math.PI * q)) : A * (1 - 2 * q);   // + = leg forward
       const lift = sw ? Math.sin(Math.PI * q) : 0;
+      const hurt = opts.limp && s === 'L' && fr === 'F' ? 0.45 : 1; // injured left foreleg: short, careful steps
       if (fr === 'F') {
-        rot(B['hum' + s], -a * 0.8 + crouch * 0.35 - lie * 1.3, 0, 0, k);
+        rot(B['hum' + s], -a * 0.8 * hurt + crouch * 0.35 - lie * 1.3, 0, 0, k);
         rot(B['rad' + s], lift * (0.6 + gal * 0.6) - crouch * 0.5 + lie * 0.2, 0, 0, k);
         rot(B['fpaw' + s], lift * 0.9 + crouch * 0.15 + lie * 1.1, 0, 0, k);
       } else {
@@ -219,10 +220,11 @@ export function makeRealTiger(quality) {
     rot(B.root, gal * cyc * 0.1, moving && !gal ? cyc * 0.06 : 0, lie * 1.25, k);
     rot(B.spine1, -gal * cyc * 0.14 + breath, moving && !gal ? -cyc * 0.05 : 0, 0, k);
     rot(B.spine2, gal * cyc * 0.08 - breath, 0, 0, k);
-    B.root.position.y = 0.78 - crouch * 0.17 - lie * 0.42 + (moving ? Math.abs(Math.cos(phase * Math.PI * 2)) * (0.02 + gal * 0.07) : 0);
+    const limpDip = opts.limp && moving ? Math.max(0, Math.sin((phase + GAITS.walk.off.LF) * Math.PI * 2)) * 0.035 : 0;
+    B.root.position.y = 0.78 - limpDip - crouch * 0.17 - lie * 0.42 + (moving ? Math.abs(Math.cos(phase * Math.PI * 2)) * (0.02 + gal * 0.07) : 0);
     // Head and neck: stabilised, low when stalking, looks at the player, drooping when drowsy.
     const drowsy = state === 'drowsy' && !lying;
-    rot(B.neck, crouch * 0.35 + (drowsy ? 0.45 + Math.sin(t * 2) * 0.15 : 0) - (opts.roar ? 0.35 : 0) + lie * 0.25, (opts.lookYaw || 0) * 0.5, 0, k);
+    rot(B.neck, (opts.drink ? 0.9 : 0) + crouch * 0.35 + (drowsy ? 0.45 + Math.sin(t * 2) * 0.15 : 0) - (opts.roar ? 0.35 : 0) + lie * 0.25, (opts.lookYaw || 0) * 0.5, 0, k);
     rot(B.head, (moving ? -cyc * 0.05 * (1 + gal) : 0) + (drowsy ? 0.2 : 0) + lie * 0.3, (opts.lookYaw || 0) * 0.4, lie * -0.6, k);
     jaw += ((opts.roar ? 0.7 : state === 'charge' ? 0.45 : gal ? 0.15 + Math.max(0, cyc) * 0.1 : 0.02) - jaw) * Math.min(1, dt * 12);
     rot(B.jaw, jaw, 0, 0, 1);

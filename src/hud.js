@@ -77,6 +77,7 @@ export class HUD {
       $('#panicLabel').textContent = G.fiveStarT > 0 ? `PANIC! ${Math.ceil(20 - G.fiveStarT)}s` : 'CITY PANIC';
       $('#panicLabel').classList.toggle('alarm', G.fiveStarT > 0);
       let ts = (visible || T.state === 'drowsy') ? STATE_ICON[T.state] : '❓ not in sight';
+      if (visible && T.state !== 'captured') ts += (T.injured ? ' · 🦵 limping' : '') + (T.drinkT > 0 ? ' · 💧 drinking' : T.thirst > 65 ? ' · thirsty' : '') + (T.hunger > 75 ? ' · hungry' : '');
       if (T.dose > 0 && T.dose < 1 && T.state !== 'drowsy') { const left = Math.ceil(10 - (G.time - T.lastHit)); ts += left > 0 ? ` · ⏱ next dart ${left}s` : ' · 📉 dose falling!'; }
       $('#tstate').textContent = ts;
       // Dart range cue: green = full dose (≤15 m), amber = half (15–25 m), grey = out of range.
@@ -85,6 +86,9 @@ export class HUD {
       fire.textContent = fd <= 15 ? 'DART' : fd <= 25 ? 'DART ½' : 'DART';
       if (G.ghost) { const g = $('#ghost'); g.classList.remove('hidden'); const used = G.M.timer - G.timeLeft; g.textContent = `vs ${G.ghost.by} ${fmtTime(G.ghost.t)}`; g.classList.toggle('behind', used > G.ghost.t); } else $('#ghost').classList.add('hidden');
       for (const [id, n] of Object.entries(P.kit)) { const b = document.querySelector(`[data-act="tool:${id}"] i`); if (b) b.textContent = n; }
+      const C = G.cordon, st = $('#stealth');
+      st.classList.toggle('hidden', !C); $('#btnSneak').classList.toggle('hidden', !!P.vehicle); $('#btnSneak').classList.toggle('on', !!P.sneak);
+      if (C) { const a = C.alert; $('#stealthTxt').textContent = a < 15 ? (P.sneak ? '🤫 Hidden · sneaking' : '👁 Hidden') : a < 60 ? '⚠️ Suspicious…' : '🚨 SPOTTED! Get to cover!'; $('#stealthBar').style.width = a + '%'; st.classList.toggle('seen', a >= 60); }
       $('#btnCall').classList.toggle('cd', G.kit.callCD > 0); $('#btnCall').classList.toggle('hidden', !!P.vehicle);
       $('#btnCall').lastChild.textContent = G.kit.callCD > 0 ? ` ${Math.ceil(G.kit.callCD)}` : '';
       $('#droneCd').textContent = P.droneCD > 0 ? Math.ceil(P.droneCD) : '';
@@ -148,6 +152,7 @@ export class HUD {
         c.save(); c.translate(ax, ay); c.rotate(Math.atan2(uy, ux)); c.fillStyle = '#ff8c00'; c.strokeStyle = '#000'; c.lineWidth = 2;
         c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     }
+    if (G.cordon) G.cordon.drawMarks(c, toMM, pxPerM, G.player);
     if (G.M.escape) { const [x, y] = toMM(G.M.escape[0], G.M.escape[1]); c.font = '16px system-ui'; c.fillText('🚫', x, y + 5); }
   }
   drawBig() {
