@@ -49,13 +49,25 @@ export class Player {
       // Camera-relative movement with a latched frame: while the stick is held, directions are measured
       // from where the camera pointed when you started pushing (plus any deliberate look), so the camera
       // easing behind Vetri can never feed back into the stick and spin him in circles.
-      let want, steerRate = 0;
+      let want;
+      const sa = Math.atan2(-mv.x, mv.y); // stick angle: 0 = up, -pi/2 = right
       if (G.settings?.controls !== 'classic') {
-        // Heading-up (Maps-style): the stick steers relative to where Vetri already faces, and the camera
-        // sits behind him, so "up" is always forward on screen. Right = turn right, down = turn around.
-        const rel = Math.atan2(-mv.x, mv.y), base = this.moveYaw ?? this.yaw;
-        want = base + Math.sign(rel) * Math.min(Math.abs(rel), Math.abs(rel) > 2.6 ? Math.PI : 0.9);
-        steerRate = Math.abs(rel) > 2.6 ? 7 : 0.6 + Math.abs(rel) * 2.2; // full right = ~4 rad/s, a gentle nudge = a gentle curve
+        // Point-and-settle: a push means "go that way on screen as it looks right now". The screen frame is
+        // captured when you start pushing or swing the stick to a clearly new direction (>60 deg); holding or
+        // wobbling the stick never re-captures it, so he turns once, runs straight, and the camera settles
+        // in behind him. Then "up" is straight ahead again.
+        // A swing to a new direction is taken once the thumb has settled (~80 ms), never mid-slide,
+        // so sliding from right back to up means "straight ahead now", not a half-way angle.
+        // Slide speed from a smoothed thumb angle, so touch jitter never reads as a slide.
+        const prevF = this.saF ?? sa; this.saF = prevF + angDiff(prevF, sa) * Math.min(1, dt * 16);
+        const spin = Math.abs(angDiff(prevF, this.saF)) / Math.max(dt, 1e-3);
+        if (this.refYaw === undefined) { this.refYaw = G.camYaw; this.stickA = sa; this.settleT = 0; }
+        const swung = Math.abs(angDiff(this.stickA, sa)) > 1.05;
+        if (swung) { this.settleT = spin < 1.8 ? this.settleT + dt : 0; if (this.settleT >= 0.08) { this.refYaw = G.camYaw; this.stickA = sa; this.settleT = 0; } }
+        this.refYaw += inp.look || 0;
+        const hold = this.lastWant !== undefined && (spin > 1.8 || Math.abs(angDiff(this.stickA, sa)) > 1.05); // thumb mid-slide: keep the current line
+        want = hold ? this.lastWant : this.refYaw + sa;
+        this.lastWant = want;
       } else {
         if (this.refYaw === undefined) this.refYaw = G.camYaw;
         this.refYaw += inp.look || 0;
@@ -67,11 +79,11 @@ export class Player {
       if (this.moveYaw === undefined) this.moveYaw = this.speed > 0.5 ? this.yaw : want;
       if (Math.abs(angDiff(this.moveYaw, want)) > 2.2) this.runT *= 0.4; // a hard reversal costs momentum
       // Smooth heading: turn rate falls as speed rises (tight when walking, car-like arcs at a sprint).
-      const rate = steerRate || (this.sneak ? 7 : 9 - Math.min(5, this.speed * 0.55));
+      const rate = this.sneak ? 7 : 9 - Math.min(5, this.speed * 0.55);
       const d = angDiff(this.moveYaw, want);
       this.moveYaw += clamp(d * Math.min(1, dt * 10), -rate * dt, rate * dt);
       if (this.aimT <= 0) this.yaw = this.moveYaw;
-    } else { this.refYaw = undefined; if (this.speed < 0.3) this.moveYaw = undefined; }
+    } else { this.refYaw = undefined; this.saF = undefined; this.lastWant = undefined; if (this.speed < 0.3) this.moveYaw = undefined; }
     if (this.aimT > 0) this.yaw += angDiff(this.yaw, this.aimYaw) * Math.min(1, dt * 18);
     if (mag <= 0.1 || this.knockT > 0) this.runT = 0;
     this.speed += clamp(target - this.speed, -12 * dt, 3.2 * dt); // gradual acceleration, quicker braking

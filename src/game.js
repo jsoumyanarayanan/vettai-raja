@@ -709,7 +709,7 @@ export class Game {
   capture() {
     const T = this.tiger;
     this.stats.thirstyCatch = T.drinkT > 0 || T.need === 'water';
-    T.setState('captured'); this.over = true; this.win = true; this.cutT = 0; sfx.success();
+    T.setState('captured'); this.over = true; this.quiet(); this.win = true; this.cutT = 0; sfx.success();
     this.say('raja', this.bag('raja'), false, { x: T.x, z: T.z, y: 2.2 });
     // Cage drops around him.
     const cage = new THREE.Group();
@@ -722,7 +722,7 @@ export class Game {
   }
   fail(reason) {
     if (this.over) return;
-    this.over = true; this.win = false; this.cutT = 0; this.failReason = reason; sfx.fail();
+    this.over = true; this.quiet(); this.win = false; this.cutT = 0; this.failReason = reason; sfx.fail();
   }
   updateCutscene(dt) {
     this.cutT += dt;
@@ -778,6 +778,8 @@ export class Game {
     this.camYaw = G.yaw; this.timeLeft = Math.max(5, this.timeLeft - 15);
     this.hud.flash?.(); this.hint(tr('gate.done')); this.nav.recalc = 0;
   }
+  // Mission over: cut every loop at once (chase drums, engine, rain). Only the success sting and Raja's line remain.
+  quiet() { setEngine(false); setIntensity(0); setRain(0); }
   setWheel(on) { this.wheelOpen = on; this.hud.wheel?.(on); }
   // Real-time multiplier: the tool wheel slows the world (GTA-style), a full-dose dart gets a short slow-mo.
   timeScale(realDt) {
@@ -833,7 +835,7 @@ export class Game {
     const fwd = steer || (input.move.y > 0.5 && Math.abs(input.move.x) < 0.5);
     const moving = v ? Math.abs(v.speed) > 1 : P.speed > (steer ? 0.3 : 1.5) && fwd;
     if (this.introT > 0) return this.updateIntro(dt);
-    if (this.lookIdle > (v ? 0.6 : 0.8) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : steer ? 6 : 1.1 + Math.min(1.2, P.speed * 0.12)));
+    if (this.lookIdle > (v ? 0.6 : 0.8) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : steer ? 3.2 : 1.1 + Math.min(1.2, P.speed * 0.12)));
     // Speed feel: the lens widens and the camera pulls back as speed builds.
     const spd = v ? Math.abs(v.speed) : P.speed, fov = 62 + Math.min(16, Math.max(0, spd - 6) * 0.65);
     if (Math.abs(this.camera.fov - fov) > 0.1) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 3); this.camera.updateProjectionMatrix(); }
