@@ -58,6 +58,13 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
   9. Slow-mo on a full dose, a drone cutaway at capture, and shake on a charge.
   10. 12 collectable badges on the result screen and share card.
 
+## v8: Operation Kutti Raja (endless campaign)
+- **PLAY = endless episodes.** Each episode gets a real Vandalur place (a shuffled deck of 12), a time of day and 1–3 twists that escalate: monsoon, night, drone grounded, adrenaline Raja, TV van, convoy traffic, onlookers, only 8 darts, one net, city-edge breakout, race against time, lake swimmer. Every 5th episode is a boss night; every 7th is a Cordon Breaker stealth episode.
+- **Drama before every episode** (`src/cinema.js`): a newspaper recap with your own capture photo, PULI TV breaking news, a press meet with reporter Q&A, a CCTV clip, the residents' WhatsApp group, and the superior's order (URGENT stamp) that briefs the rules. The text remembers the last episode.
+- **Escape in front of you:** some episodes open in 3D with Raja breaking out of his transport cage right in front of the ranger.
+- **Never ends:** a win counts down into the next episode; a fail retries the same episode. Rank rises every 3 episodes. The daily rescue moved to its own menu button.
+- **Your name:** first launch asks for the player's name; it replaces "Vetri" in every line, order and headline.
+
 ## Develop
 ```bash
 npm install

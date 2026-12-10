@@ -1,6 +1,6 @@
 // HUD: minimap, panic stars, timer/ammo, dose meter, phone popups, toasts, touch buttons.
 import { MAP } from './data.js';
-import { world } from './world.js';
+import { world, inZoo } from './world.js';
 import { input } from './input.js';
 import { fmtTime } from './util.js';
 import { suspendAudio, resumeAudio } from './audio.js';
@@ -36,9 +36,9 @@ export class HUD {
   }
   wheel(on) { $('#wheelLabel').textContent = 'TOOLS'; $('#toolbar').classList.toggle('open', on); $('#wheelBack').classList.toggle('hidden', !on); $('#btnTools').classList.toggle('on', on); }
   intro(M, G) {
-    const el = $('#intro'); if (!M) { el.classList.add('hidden'); return; }
+    const el = $('#intro'); document.body.classList.toggle('cut', !!M); if (!M) { el.classList.add('hidden'); return; }
     $('#introTop').textContent = M.id === 'HUNT' ? t('intro.top', { n: M.title.replace(/\D+/g, '') }) : M.title;
-    $('#introMain').textContent = t('intro.main', { name: G.tigerName.toUpperCase() });
+    $('#introMain').textContent = M.escapeIntro ? `HE'S LOOSE!` : t('intro.main', { name: G.tigerName.toUpperCase() });
     $('#introSub').textContent = t('intro.sub'); $('#introSkip').textContent = t('intro.skip');
     el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   }
@@ -74,7 +74,7 @@ export class HUD {
     this.toggleBigMap(false); this.clearBubbles(); this.wheel(false); $('#navBanner').classList.add('hidden'); $('#pip').classList.add('hidden');
     $('#panicLabel').dataset.i18n = 'hud.panic';
   }
-  hide() { $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); this.clearBubbles(); $('#intro').classList.add('hidden'); $('#pip').classList.add('hidden'); }
+  hide() { document.body.classList.remove('cut'); $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); this.clearBubbles(); $('#intro').classList.add('hidden'); $('#pip').classList.add('hidden'); }
   popup(who, text) {
     if (this.queue.length > 2) this.queue.shift();
     this.queue.push({ who, text: text.replace(/\bKutti Raja\b/g, this.G?.tigerName || 'Kutti Raja') });
@@ -244,11 +244,11 @@ export class HUD {
 }
 
 function placeShort(x, z) {
-  let best = null, bd = 90;
-  for (const l of MAP.landmarks) { const d = Math.hypot(l.x - x, l.z - z); if (d < bd) { bd = d; best = l.name; } }
+  let best = null, bd = 140;
+  for (const l of MAP.landmarks) { const d = Math.hypot(l.x - x, l.z - z); if (d < bd && l.name) { bd = d; best = l.name; } }
   if (best) return best;
-  const Z = MAP.zoo; if (x > Z.x0 && x < Z.x1 && z > Z.z0 && z < Z.z1) return 'Inside the zoo';
-  if (x > Z.x1) return 'Reserve Forest';
+  if (inZoo(x, z)) return 'Inside the zoo'; // the real zoo boundary, not its bounding box
+  if (x > MAP.zoo.x1) return 'Reserve Forest';
   return 'Vandalur';
 }
 function tickerLine(G) {

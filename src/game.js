@@ -14,6 +14,7 @@ import { Kit, TOOLS } from './kit.js';
 import { Cordon } from './cordon.js';
 import { inZoo } from './world.js';
 import { Nav, gatePoints } from './nav.js';
+import { episodeConfig, rankFor } from './campaign.js';
 import { makeRanger } from './ranger.js';
 import { t as tr } from './i18n.js';
 
@@ -54,7 +55,9 @@ export class Game {
     this.cfg = cfg;
     let M;
     if (cfg.mode === 'mission') M = { ...MISSIONS[cfg.index] };
+    else if (cfg.mode === 'campaign') { M = episodeConfig(cfg.level); M.title = `Ep ${cfg.level} · ${rankFor(cfg.level)}`; }
     else M = this.huntConfig(cfg.seed);
+    this.officer = cfg.officer || 'Ranger';
     this.M = M; M.player = [...M.player]; M.tiger = [...M.tiger];
     const rnd = mulberry32(cfg.seed || 7);
     this.rnd = rnd;
@@ -76,10 +79,23 @@ export class Game {
     this.camYaw = this.player.yaw;
     if (M.extraDarts) this.player.reserve += 12;
     if (M.oneNet) this.player.nets = 2;
+    if (M.fewDarts) this.player.reserve = Math.min(this.player.reserve, Math.max(0, 8 - this.player.mag));
     this.tiger = new Tiger(this.scene, M.tiger[0], M.tiger[1], { quality: this.quality, swim: M.swim, escape: M.escape, dose0: M.dose0, panic0: M.tutorial ? 0 : 25 });
     if (M.sprinter) this.tiger.sprintBoost = 1.15;
     this.tiger.glow?.(this.env.night ? 0.35 : 0);
     this.setupGhost();
+    // Escape cutscene: Raja's transport cage sits right in front of the ranger, and he bursts out.
+    this.escapeCage = null;
+    if (M.escapeIntro) {
+      const P = this.player, a = P.yaw = this.camYaw = Math.atan2(-P.x, -P.z); // face roughly toward the map centre
+      let tx = P.x + Math.sin(a) * 11, tz = P.z + Math.cos(a) * 11; const c = collide(tx, tz, 3, {}); tx = c.x; tz = c.z;
+      this.tiger.x = tx; this.tiger.z = tz; this.tiger.yaw = a + Math.PI; this.tiger.mesh.position.set(tx, 0, tz);
+      const cage = new THREE.Group(), barM = new THREE.MeshLambertMaterial({ color: 0x3a3a3a });
+      for (let i = -3; i <= 3; i++) for (const z of [-1.6, 1.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.4, 0.09), barM); b.position.set(i * 0.55, 1.2, z); cage.add(b); }
+      for (let i = -2; i <= 2; i++) for (const x of [-1.7, 1.7]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.4, 0.09), barM); b.position.set(x, 1.2, i * 0.6); cage.add(b); }
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 3.4), barM); roof.position.y = 2.45; cage.add(roof);
+      cage.position.set(tx, 0, tz); cage.rotation.y = a; this.scene.add(cage); this.escapeCage = cage;
+    }
     if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
     this.kit.reset(this);
     if (M.cordon) {
@@ -107,12 +123,13 @@ export class Game {
     this.goalAt = null; this.thermalOn = false; this.gateHinted = false; this.gateOffer = false; this.nav.hide(); this.slowT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
     this.trail = [[Math.round(this.player.x), Math.round(this.player.z)]]; this.trailT = 0; // 1 Hz path for ghost challenges
     Object.assign(this.stats, { usedPara: false, droneSeen: false, maxAlert: 0, thirstyCatch: false, collared: false });
-    this.introT = M.tutorial || this.skipIntro ? 0 : 3.4; this.introLen = this.introT;
+    this.introT = M.tutorial || this.skipIntro ? 0 : M.escapeIntro ? 4.6 : 3.4; this.introLen = this.introT; this.burst = false;
+    if (this.skipIntro && this.escapeCage) this.breakOut();
     if (this.introT) { this.hud.intro?.(M, this); sfx.roar(40); }
     this.reporterCD = 0; this.snapshot = null; this.flashT = 0; this.shakeT = 0; this.autoReloadT = 0; this.thunderT = 0; this.fireCD = 0;
     this.lights.torch.visible = this.env.night;
     this.hud.reset(M, this);
-    this.hud.toast(M.tutorial ? 'Training: follow the steps' : M.brief, 5);
+    if (!M.ep) this.hud.toast(M.tutorial ? 'Training: follow the steps' : M.brief, 5); // episodes brief through the superior's order
     setRain(this.env.rain);
     this.startLine = M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : this.bag('start');
     if (!this.introT) this.say('boss', this.startLine);
@@ -157,6 +174,7 @@ export class Game {
     if (this.canopy && this.player) { this.player.mesh.remove(this.canopy); this.canopy = null; }
     if (this.cordon) { this.cordon.dispose(); this.cordon = null; }
     if (this.ghostRig) { this.scene.remove(this.ghostRig); this.ghostRig = null; }
+    if (this.escapeCage) { this.scene.remove(this.escapeCage); this.escapeCage = null; }
     this.nav?.hide(); document.body.classList.remove('thermal');
     setEngine(false); setIntensity(0); setRain(0); this.rainFx.update(0, this.camera.position, 0);
   }
@@ -182,6 +200,7 @@ export class Game {
   // pos (optional): a world position; nearby speakers get a comic bubble over their head instead of a phone pop-up.
   say(who, text, force = false, pos = null) {
     if (!text) return;
+    if (this.officer && this.officer !== 'Vetri') text = text.replace(/\bVetri\b/g, this.officer); // the player's own name, not ours
     const now = this.time || 0, last = this.saidAt.get(text);
     if (last !== undefined && (!force || now - last < 30)) return; // ambient lines never repeat in a run; gameplay calls may, 30 s apart
     this.saidAt.set(text, now);
@@ -194,7 +213,7 @@ export class Game {
     if (!b || !b.length) { b = this.bags[cat] = [...list].sort(() => Math.random() - 0.5); }
     return b.pop();
   }
-  hint(text) { this.hud.toast(text, 2); }
+  hint(text) { this.hud.toast(this.officer ? text.replace(/\bVetri\b/g, this.officer) : text, 2); }
   onRoadAt(x, z) { return onRoad(x, z); }
   addPanic(pct, why) {
     if (!this.M.tutorial) this.panic = clamp(this.panic + pct, 0, 100);
@@ -226,7 +245,11 @@ export class Game {
     if (!this.over && consume('pause')) { this.hud.pause(true); this.paused = true; return; }
     if (this.over) { this.pip = false; this.updateCutscene(dt); return; }
     if (this.introT > 0) { // skippable opening swoop: clock frozen, Raja on show
-      this.introT -= dt; this.tiger.anim(dt, this); this.updateCamera(dt);
+      this.introT -= dt;
+      if (this.escapeCage && !this.burst && this.introT < this.introLen - 1.6) this.breakOut();
+      this.vehicles = this.traffic.list;
+      if (this.burst) this.tiger.update(dt, this); else this.tiger.anim(dt, this);
+      this.updateCamera(dt);
       if (consume('skip') || consume('fire') || consume('act')) this.introT = 0;
       if (this.introT <= 0) { this.introT = 0; this.hud.intro?.(null); this.say('boss', this.startLine); }
       return;
@@ -786,7 +809,20 @@ export class Game {
     if (this.slowT > 0) { this.slowT -= realDt; return 0.3; }
     return this.wheelOpen && !this.over ? 0.25 : 1;
   }
+  breakOut() {
+    this.burst = true; const T = this.tiger;
+    if (this.escapeCage) { this.scene.remove(this.escapeCage); this.escapeCage = null; }
+    sfx.roar(5); sfx.hit(); this.hud.flashRoar(); this.shakeT = 0.6; this.shakeAmt = 0.5;
+    T.panic = 80; T.setState('flee');
+    this.say('boss', `${this.officer}! Cage door open!! Avan odaraan, pidi pidi!`, true);
+  }
   updateIntro() {
+    if (this.M.escapeIntro) { // over the ranger's shoulder, watching the cage, then the breakout
+      const P = this.player, T = this.tiger, a = this.camYaw;
+      this.camera.position.set(P.x - Math.sin(a) * 4.2 + Math.cos(a) * 1.1, 2.4, P.z - Math.cos(a) * 4.2 - Math.sin(a) * 1.1);
+      if (this.shakeT > 0) { this.shakeT -= 1 / 60; this.camera.position.x += (Math.random() - 0.5) * this.shakeAmt; this.camera.position.y += (Math.random() - 0.5) * this.shakeAmt; }
+      this.camera.lookAt(T.x, 1.1, T.z); return;
+    }
     const T = this.tiger, P = this.player, k = 1 - this.introT / this.introLen;
     const e = k < 0.45 ? 0 : (k - 0.45) / 0.55, s = e * e * (3 - 2 * e);
     const a = k * 1.6 + T.yaw, ox = T.x + Math.sin(a) * 11, oz = T.z + Math.cos(a) * 11; // orbit Raja first

@@ -12,6 +12,8 @@ import { makeCard, makeHeadline, shareCard, cardBlob } from './card.js';
 import { t, setLang, lang, applyStatic } from './i18n.js';
 import { BADGES, awardBadges, badgeCount } from './badges.js';
 import { Clip } from './clip.js';
+import { episodeConfig, episodeStory, rankFor } from './campaign.js';
+import { playStory } from './cinema.js';
 
 const $ = s => document.querySelector(s);
 const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden')); if (id) $(id).classList.remove('hidden'); };
@@ -56,7 +58,7 @@ function boot() {
   $('#loading').classList.add('hidden');
   bindMenu();
   menu();
-  if (params.has('debug')) { window.__game = game; window.__world = { collide, inLake, inZoo }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = true; s(c); }; } // QA hook
+  if (params.has('debug')) { window.__game = game; window.__world = { collide, inLake, inZoo }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = !c.intro; s(c); }; } // QA hook
   let last = performance.now();
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -83,7 +85,8 @@ const params = new URLSearchParams(location.search);
 const pSeed = Number(params.get('seed'));
 const challenge = Number.isInteger(pSeed) && pSeed > 20260000 ? { seed: pSeed, t: +params.get('t') || 0, n: (params.get('n') || '').slice(0, 18), by: (params.get('by') || 'A friend').slice(0, 18), path: decodePath(params.get('g')) } : null;
 const tigerName = () => store.get('tigerName', 'Kutti Raja');
-const officerName = () => store.get('officer', 'Vetri');
+const officerName = () => store.get('officer', '') || 'Ranger';
+const camp = () => store.get('campaign', { level: 1, prev: null, total: 0 });
 const dayNo = () => { const s = String(todaySeed()); return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) / 864e5); };
 function streak() { const st = store.get('streak', { n: 0, day: 0 }); return st.day >= dayNo() - 1 ? st.n : 0; }
 function bumpStreak() {
@@ -98,7 +101,9 @@ function menu() {
   game.running = false; hud.hide(); show('#menu');
   const seed = todaySeed(), s = streak();
   applyStatic();
-  $('#huntSub').textContent = t('menu.playSub', { n: rescueNo(seed) }) + (s ? ' · ' + t('menu.streak', { n: s }) : '');
+  const C = camp();
+  $('#huntSub').textContent = `Episode ${C.level} · ${rankFor(C.level)}` + (C.prev?.win ? ` · last caught near ${C.prev.place} in ${C.prev.time}` : C.prev ? ' · he slipped away last time' : ' · the operation begins');
+  $('#dailySub').textContent = t('menu.playSub', { n: rescueNo(seed) }) + (s ? ' · ' + t('menu.streak', { n: s }) : '');
   $('#btnBadges').textContent = t('menu.badges', { n: badgeCount(), m: BADGES.length });
   $('#btnLang').textContent = t('menu.lang');
   $('#btnAssist').textContent = t(game.settings.assist ? 'menu.assistOn' : 'menu.assistOff');
@@ -113,7 +118,9 @@ function menu() {
 }
 function bindMenu() {
   document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => menu());
-  $('#btnHunt').onclick = () => { initAudio(); run({ mode: 'hunt', seed: challenge?.seed || todaySeed() }); }; // one tap to play
+  $('#btnHunt').onclick = () => { initAudio(); ensureName(() => playEpisode(camp().level)); }; // endless operation
+  $('#btnDaily').onclick = () => { initAudio(); ensureName(() => run({ mode: 'hunt', seed: challenge?.seed || todaySeed() })); };
+  $('#helloForm').onsubmit = e => { e.preventDefault(); const v = $('#helloIn').value.replace(/[<>&"]/g, '').trim().slice(0, 18); if (!v) return; store.set('officer', v); const cb = helloNext; helloNext = null; cb ? cb() : menu(); };
   $('#btnBadges').onclick = () => badgeScreen();
   $('#btnLang').onclick = () => { setLang(lang === 'ta' ? 'en' : 'ta'); menu(); };
   $('#btnCtrl').onclick = () => { game.settings.controls = game.settings.controls === 'classic' ? 'steer' : 'classic'; store.set('settings', game.settings); menu(); };
@@ -160,6 +167,20 @@ async function checkUpdate() {
 }
 setInterval(checkUpdate, 5 * 60 * 1000); setTimeout(checkUpdate, 4000);
 addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+// First launch: ask the player's own name before the first run.
+let helloNext = null;
+function ensureName(cb) { if (store.get('officer', '')) return cb(); helloNext = cb; show('#hello'); setTimeout(() => $('#helloIn').focus(), 50); }
+// Endless operation: drama intro, then the episode.
+async function playEpisode(n) {
+  const M = episodeConfig(n), story = episodeStory(n, M, camp().prev, { tiger: tigerName(), officer: officerName() });
+  show(null); await playStory(story);
+  run({ mode: 'campaign', level: n });
+}
+// Keep the newspaper photo small in storage.
+function shrink(url, w = 480) {
+  return new Promise(res => { if (!url) return res(null); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = Math.round(im.height * w / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.7)); }; im.onerror = () => res(null); im.src = url; });
+}
+let nextTimer = 0;
 function badgeScreen() {
   const have = store.get('badges', {});
   $('#badgeList').innerHTML = '';
@@ -182,7 +203,7 @@ function run(cfg) {
   lastCfg = cfg; show(null); clip.reset();
   game.ghost = cfg.mode === 'hunt' && challenge && challenge.seed === cfg.seed ? challenge : null;
   game.skipIntro = cfg === runAgain; // retry skips the intro
-  game.start({ ...cfg, tigerName: tigerName() });
+  game.start({ ...cfg, tigerName: tigerName(), officer: officerName() });
 }
 let runAgain = null;
 
@@ -192,8 +213,16 @@ async function onEnd(r) {
   const cfg = game.cfg; lastCfg = cfg; const name = tigerName();
   $('#resFact').textContent = pick(FACTS);
   const isHunt = cfg.mode === 'hunt';
-  $('#btnNext').classList.toggle('hidden', !(r.win && cfg.mode === 'mission' && cfg.index < MISSIONS.length - 1));
-  $('#btnNext').onclick = () => run({ mode: 'mission', index: cfg.index + 1 });
+  clearInterval(nextTimer);
+  $('#btnNext').classList.toggle('hidden', !(r.win && ((cfg.mode === 'mission' && cfg.index < MISSIONS.length - 1) || cfg.mode === 'campaign')));
+  $('#btnNext').onclick = () => cfg.mode === 'campaign' ? playEpisode(cfg.level + 1) : run({ mode: 'mission', index: cfg.index + 1 });
+  $('#btnRetry').textContent = cfg.mode === 'campaign' ? `↻ Retry Episode ${cfg.level}` : t('res.retry');
+  if (cfg.mode === 'campaign') {
+    const C = camp(), place = game.M.place || '';
+    if (r.win) { C.level = cfg.level + 1; C.total = (C.total || 0) + r.score; C.prev = { win: true, place, time: fmtTime(r.time), officer: officerName(), photo: await shrink(r.snapshot) }; }
+    else C.prev = { win: false, place, officer: officerName(), photo: C.prev?.photo || null };
+    store.set('campaign', C);
+  }
   $('#btnChallenge').classList.toggle('hidden', !(r.win && isHunt));
   $('#btnShare').classList.toggle('hidden', !r.win);
   $('#resultImg').classList.add('hidden'); $('#resBadges').innerHTML = ''; $('#btnClip').classList.add('hidden'); applyStatic();
@@ -226,13 +255,20 @@ async function onEnd(r) {
     $('#btnClip').classList.remove('hidden');
     $('#btnClip').onclick = async () => { const res = await clip.share(`${name} caught in ${fmtTime(r.time)} · Kutti Raja Escape`); if (res === 'downloaded') $('#btnClip').textContent = '✅ Clip saved'; };
   });
-  $('#resBig').textContent = 'MISSION PASSED'; $('#resBig').className = ''; $('#resSmall').textContent = `Rescue +${r.score.toLocaleString('en-IN')} · Grade ${r.grade}`;
+  $('#resBig').textContent = cfg.mode === 'campaign' ? `EPISODE ${cfg.level} COMPLETE` : 'MISSION PASSED'; $('#resBig').className = '';
+  const promoted = cfg.mode === 'campaign' && rankFor(cfg.level + 1) !== rankFor(cfg.level);
+  $('#resSmall').textContent = `Rescue +${r.score.toLocaleString('en-IN')} · Grade ${r.grade}` + (promoted ? ` · PROMOTED: ${rankFor(cfg.level + 1)}` : '');
+  if (cfg.mode === 'campaign') { // the story keeps going: next episode starts by itself unless you stay to share
+    let n = 12; const lab = () => { $('#btnNext').textContent = `▶ Episode ${cfg.level + 1} in ${n}s`; }; lab();
+    nextTimer = setInterval(() => { if (--n <= 0) { clearInterval(nextTimer); playEpisode(cfg.level + 1); } else lab(); }, 1000);
+    $('#result').addEventListener('pointerdown', e => { if (!e.target.closest('#btnNext')) { clearInterval(nextTimer); $('#btnNext').textContent = `▶ Episode ${cfg.level + 1}`; } }, { once: true });
+  }
   $('#resTitle').textContent = `${name.toUpperCase()} CAPTURED! · ${r.grade}`;
   $('#resSub').textContent = `${fmtTime(r.time)} · ${r.darts} darts · ${r.score.toLocaleString('en-IN')} pts`;
   $('#resStats').innerHTML = extra;
   const url = shareUrl(cfg, r, name);
   const headline = makeHeadline(r, name);
-  const modeLabel = isHunt ? `Puli Rescue #${rescueNo(cfg.seed)}` : MISSIONS[cfg.index].title;
+  const modeLabel = isHunt ? `Puli Rescue #${rescueNo(cfg.seed)}` : cfg.mode === 'campaign' ? `Operation Kutti Raja · Episode ${cfg.level}` : MISSIONS[cfg.index].title;
   const card = await makeCard(r, { tigerName: name, modeLabel, url, headline, badges: earned.map(b => b.icon).join(' ') });
   $('#resultImg').src = card.toDataURL('image/jpeg', 0.9); $('#resultImg').classList.remove('hidden');
   const darts = '💉'.repeat(Math.min(r.hits, 8)) + '▫️'.repeat(Math.max(0, Math.min(r.darts - r.hits, 6)));

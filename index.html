@@ -294,6 +294,8 @@ h1 span { color: transparent; background: linear-gradient(90deg, #ff3d8b, #ff9a4
 #bigmap { border-radius: 10px; border: 0; box-shadow: 0 10px 40px rgba(0,0,0,.7); }
 .badge { border-radius: 6px; font-family: var(--hud-font); background: rgba(255,255,255,.06); border: 0; }
 @keyframes subIn { from { opacity: 0; } }
+/* Cutscenes: hide the HUD like GTA does */
+body.cut #hud > :not(#bubbles):not(#slowmo), body.cut #controls > :not(#intro) { visibility: hidden; }
 @keyframes keysOut { to { opacity: 0; visibility: hidden; } }
 .row .big { font-size: 13px; letter-spacing: .03em; padding: 11px 12px; }
 #menu .card { width: min(520px, 92vw); }
@@ -368,6 +370,7 @@ h1 span { color: transparent; background: linear-gradient(90deg, #ff3d8b, #ff9a4
     <div class="ta">வண்டலூர் புலி மீட்பு · Vandalur Puli Rescue</div>
     <div id="challenge" class="hidden"></div>
     <button class="big" id="btnHunt" style="font-size:26px;padding:18px"><span data-i18n="menu.play">▶ PLAY</span><small id="huntSub"></small></button>
+    <button class="big alt" id="btnDaily"><span>📅 Daily Puli Rescue</span><small id="dailySub"></small></button>
     <button class="big alt" id="btnMissions"><span data-i18n="menu.missions">📋 Missions</span><small id="missionSub">Story mode · 7 missions</small></button>
     <div class="row">
       <button class="big alt" id="btnBadges">🏅</button>
@@ -389,16 +392,17 @@ h1 span { color: transparent; background: linear-gradient(90deg, #ff3d8b, #ff9a4
 <div id="result" class="screen hidden"><div id="resBand"><div id="resBig"></div><div id="resSmall"></div></div><div class="card">
   <h1 id="resTitle" style="font-size:34px"></h1>
   <p id="resSub" style="text-align:center"></p>
+  <div class="row"><button class="big alt" id="btnRetry" data-i18n="res.retry">↻ Retry</button><button class="big" id="btnNext" data-i18n="res.next">Next ➜</button></div>
   <img id="resultImg" alt="Capture card">
   <div id="resBadges" class="badges"></div>
   <div id="resStats"></div>
   <button class="big hidden" id="btnClip" data-i18n="res.clip">🎬 Share capture clip</button>
   <button class="big" id="btnShare" data-i18n="res.share">📲 Share card</button>
   <button class="big alt" id="btnChallenge" data-i18n="res.challenge">🔗 Copy challenge link</button>
-  <div class="row"><button class="big alt" id="btnRetry" data-i18n="res.retry">↻ Retry</button><button class="big alt" id="btnNext" data-i18n="res.next">Next ➜</button></div>
   <button class="big alt" id="btnMenu" data-i18n="res.menu">⌂ Menu</button>
   <p id="resFact" class="disc"></p>
 </div></div>
+<div id="hello" class="screen hidden"><form class="card" id="helloForm"><h1 style="font-size:34px">RANGER<br><span>ID CARD</span></h1><p style="text-align:center;opacity:.8">HQ needs a name for the orders, the news and the headlines.<br>உங்க பேர் என்ன, ரேஞ்சர்?</p><label>Your name<input type="text" id="helloIn" maxlength="18" autocomplete="nickname" required placeholder="e.g. Karthik"></label><button class="big" type="submit" style="margin-top:12px">▶ Report for duty</button></form></div>
 <div id="nameDlg" class="screen hidden"><form class="card" id="nameForm"><h1 style="font-size:30px">Names</h1><p style="opacity:.7;text-align:center">Shown on headlines, share cards and challenge links.</p><label>Tiger name<input type="text" id="nameIn" maxlength="18"></label><br><br><label>Your officer name<input type="text" id="officerIn" maxlength="18"></label><button class="big" id="btnNameOk" type="submit">Save</button><button class="big alt" type="button" data-back>⬅ Back</button></form></div>
 <div id="rotate">↻ Rotate to landscape for the best chase</div>
 <script type="module" src="/src/main.js"></script>
