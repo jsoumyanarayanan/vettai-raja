@@ -17,6 +17,14 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - Viral loop: a "PULI TIMES" capture card (1080×1350) with an auto-generated headline and a GAME · FICTION watermark, Web Share to WhatsApp/Instagram, a challenge link (`?seed=…&t=…&n=…`), a daily streak and a local leaderboard.
 - Everything is procedural: no asset files, and all audio is synthesised with WebAudio. It ships as one self-contained `index.html`.
 
+## v2 (10 Dec 2026)
+- **Characters:** Officer Vetri is a smooth skinned human with a real skeleton (procedural walk, run, aim, idle and stumble) and a carried dart rifle. Kutti Raja is a sculpted skinned tiger with a procedural Bengal stripe atlas, layered shell fur, whiskers, amber eyes and a quadruped gait engine (walk, trot, rotary gallop, stalk crouch, roar, drowsy stagger, lying down). Both are built in code (`src/rig.js`, `src/ranger.js`, `src/tigermodel.js`), so there are no third-party asset licences.
+- **Never out of energy:** unlimited sprint, and charges only cause a short stumble.
+- **Vehicles on call:** the 🚙 button (or V) drops a ranger jeep or bike beside you every 20 s. You can borrow any vehicle from 7 m away.
+- **Lots of kit:** 34 🧰 Forest Dept supply crates (darts, nets, bait, tools), and a backup drone supply drop the moment you first spot Raja. Tools: 📷 camera traps, 🪤 cage traps (bait inside: if he eats it, he's caught), 🎆 flares, 🌡️ thermal goggles, 📢 megaphone (keys 1–5).
+- **Search-week atmosphere** drawn from the verified scene around Vandalur in early December 2026 and kept fictional: thermal drones overhead, field teams with torches, camera traps on trees, baited cages, the closed zoo gate, a vet unit, TV vans, police barricades on forest-edge roads, a KCBT diversion board, public safety boards (call 112), quieter roads after dark, and Sabarimala pilgrims in the crowd.
+- **Live map pipeline:** `bash tools/fetch-osm.sh` downloads real OpenStreetMap data for about 3 km around the zoo (roads, rail, building footprints, lakes, forest, zoo boundary, station, bus terminus). It writes `src/osm-map.js`, and the next build uses it automatically. Missions are anchored to landmarks, so they work on the real map. It needs network access to overpass-api.de. Map data © OpenStreetMap contributors, ODbL.
+
 ## Develop
 ```bash
 npm install

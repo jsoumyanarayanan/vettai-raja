@@ -84,8 +84,9 @@ export class HUD {
       fire.className = 'btn ' + (fd <= 15 ? 'r1' : fd <= 25 ? 'r2' : 'r0');
       fire.textContent = fd <= 15 ? 'DART' : fd <= 25 ? 'DART ½' : 'DART';
       if (G.ghost) { const g = $('#ghost'); g.classList.remove('hidden'); const used = G.M.timer - G.timeLeft; g.textContent = `vs ${G.ghost.by} ${fmtTime(G.ghost.t)}`; g.classList.toggle('behind', used > G.ghost.t); } else $('#ghost').classList.add('hidden');
-      $('#hpbar').style.width = Math.max(0, P.hp) + '%';
-      $('#stam').style.width = P.stamina + '%';
+      for (const [id, n] of Object.entries(P.kit)) { const b = document.querySelector(`[data-act="tool:${id}"] i`); if (b) b.textContent = n; }
+      $('#btnCall').classList.toggle('cd', G.kit.callCD > 0); $('#btnCall').classList.toggle('hidden', !!P.vehicle);
+      $('#btnCall').lastChild.textContent = G.kit.callCD > 0 ? ` ${Math.ceil(G.kit.callCD)}` : '';
       $('#droneCd').textContent = P.droneCD > 0 ? Math.ceil(P.droneCD) : '';
       $('#btnDrone').classList.toggle('cd', P.droneCD > 0);
       // Context buttons.

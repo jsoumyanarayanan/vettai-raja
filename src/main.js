@@ -1,6 +1,7 @@
 // Bootstrap: renderer, lights, world, menus, daily hunt, streaks, leaderboard, challenge links.
 import * as THREE from 'three';
 import { buildWorld } from './world.js';
+import { buildAmbience } from './ambience.js';
 import { Game } from './game.js';
 import { HUD } from './hud.js';
 import { initInput, pollKeys, endFrame, input } from './input.js';
@@ -40,6 +41,7 @@ let game, hud;
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first
 function boot() {
   buildWorld(scene, quality);
+  const ambience = buildAmbience(scene, quality);
   hud = new HUD();
   game = new Game({ renderer, scene, camera, lights: { hemi, sun, torch }, hud, quality });
   game.onEnd = onEnd;
@@ -52,6 +54,7 @@ function boot() {
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     pollKeys();
+    ambience.update(now / 1000, game.env || {});
     if (game.running) game.update(dt);
     else { const t = now / 9000; camera.position.set(Math.cos(t) * 260 + 150, 120, Math.sin(t) * 260 - 80); camera.lookAt(150, 0, -80); } // menu flyover
     renderer.render(scene, camera);

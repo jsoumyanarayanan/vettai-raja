@@ -25,7 +25,7 @@ button { font: inherit; cursor: pointer; }
 /* HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #minimap { position: absolute; left: calc(10px + var(--safe-l)); top: 10px; width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
-#place { position: absolute; left: calc(10px + var(--safe-l)); top: 148px; font-size: 12px; font-weight: 700; background: var(--panel); padding: 3px 8px; border-radius: 8px; max-width: 170px; }
+#place { position: absolute; left: calc(150px + var(--safe-l)); top: 112px; font-size: 12px; font-weight: 700; background: var(--panel); padding: 3px 8px; border-radius: 8px; max-width: 170px; }
 #bars { position: absolute; left: calc(10px + var(--safe-l)); top: 176px; width: 132px; }
 .bar { height: 6px; background: rgba(0,0,0,.5); border-radius: 3px; margin-bottom: 4px; overflow: hidden; }
 .bar > i { display: block; height: 100%; }
@@ -83,6 +83,12 @@ button { font: inherit; cursor: pointer; }
 #btnHorn { width: 54px; height: 54px; right: calc(186px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); font-size: 20px; }
 #btnPause { width: 40px; height: 40px; right: calc(10px + var(--safe-r)); top: 88px; font-size: 16px; }
 #btnMap { width: 40px; height: 40px; left: calc(148px + var(--safe-l)); top: 10px; font-size: 16px; }
+#btnCall { width: 54px; height: 54px; right: calc(204px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); background: rgba(47,93,42,.8); font-size: 20px; }
+#btnCall.cd { opacity: .5; } #btnCall span { font-size: 11px; }
+#toolbar { position: absolute; left: calc(150px + var(--safe-l)); top: 58px; display: flex; gap: 6px; pointer-events: none; }
+#controls #toolbar .btn { position: relative; width: 44px; height: 44px; font-size: 18px; border-radius: 12px; }
+#toolbar .btn i { position: absolute; right: -4px; bottom: -4px; background: #ffd23f; color: #111; font: 800 11px system-ui; border-radius: 8px; padding: 1px 5px; font-style: normal; }
+body:not(.touch) #controls #toolbar .btn { transform: none; }
 #stick { position: absolute; width: 140px; height: 140px; left: 30px; bottom: calc(40px + var(--safe-b)); border-radius: 50%; border: 3px solid rgba(255,255,255,.35); background: rgba(0,0,0,.2); opacity: .55; }
 #stick.on { opacity: 1; }
 #knob { position: absolute; left: 40px; top: 40px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.55); }
@@ -126,7 +132,6 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
   <div id="hud" class="hidden">
     <canvas id="minimap" width="160" height="160"></canvas>
     <div id="place"></div>
-    <div id="bars"><div class="bar" title="Health"><i id="hpbar"></i></div><div class="bar" title="Stamina"><i id="stam"></i></div></div>
     <div id="topc"><div id="panicLabel">CITY PANIC</div><div id="stars"></div><div id="missionName"></div></div>
     <div id="topr"><div id="timer">0:00</div><div id="ghost" class="hidden"></div><div id="kit"><span id="ammo"></span><span id="nets"></span><span id="baits"></span></div></div>
     <div id="ticker" class="hidden"><b>PULI TV LIVE</b><span id="tickerText"></span></div>
@@ -135,7 +140,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <div id="popup" class="hidden" aria-live="polite"></div>
     <div id="vehInfo"></div>
     <div id="dosebar"><div id="tstate"></div><div id="doseTrack"><div id="dose"></div></div></div>
-    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net/bait · B bait · E vehicle · Q drone · H horn · R reload · M map · P pause</div>
+    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net · B bait · E vehicle · V call jeep · Q drone · 1–5 tools · H horn · R reload · M map · P pause</div>
     <div id="roar"></div><div id="hurt"></div><div id="hitm"></div>
   </div>
   <div id="controls" class="hidden">
@@ -148,6 +153,14 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <button class="btn hidden" id="btnHorn" data-act="horn" aria-label="Horn">📯</button>
     <button class="btn" id="btnPause" data-act="pause" aria-label="Pause">⏸</button>
     <button class="btn" id="btnMap" data-act="map" aria-label="Map">🗺️</button>
+    <button class="btn" id="btnCall" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
+    <div id="toolbar">
+      <button class="btn tool" data-act="tool:camtrap" aria-label="Camera trap">📷<i></i></button>
+      <button class="btn tool" data-act="tool:cage" aria-label="Cage trap">🪤<i></i></button>
+      <button class="btn tool" data-act="tool:flare" aria-label="Flare">🎆<i></i></button>
+      <button class="btn tool" data-act="tool:thermal" aria-label="Thermal goggles">🌡️<i></i></button>
+      <button class="btn tool" data-act="tool:megaphone" aria-label="Megaphone">📢<i></i></button>
+    </div>
   </div>
   <div id="bigmapWrap" class="hidden" data-act="map"><canvas id="bigmap" width="640" height="640"></canvas></div>
 </div>

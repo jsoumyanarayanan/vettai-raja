@@ -1,6 +1,6 @@
 // Kutti Raja: tiger AI state machine (ROAM, STALK, HIDE, FLEE, CHARGE, DROWSY, CAPTURED).
 import * as THREE from 'three';
-import { makeTiger, animateQuadruped } from './models.js';
+import { makeRealTiger } from './tigermodel.js';
 import { collide, inLake, world } from './world.js';
 import { MAP } from './data.js';
 import { sfx } from './audio.js';
@@ -11,7 +11,7 @@ const tmp = { x: 0, z: 0, hit: false };
 
 export class Tiger {
   constructor(scene, x, z, opts = {}) {
-    this.mesh = makeTiger(); scene.add(this.mesh);
+    this.mesh = makeRealTiger(opts.quality); scene.add(this.mesh); this.roarAnim = 0; this.lookYaw = 0;
     this.x = x; this.z = z; this.yaw = Math.random() * 6.28; this.speed = 0;
     this.state = 'roam'; this.stateT = 0; this.t = 0;
     this.stamina = 100; this.panic = opts.panic0 ?? 20; this.dose = opts.dose0 ?? 0; this.lastHit = -99;
@@ -47,7 +47,7 @@ export class Tiger {
     const P = G.player, px = P.x, pz = P.z;
     const dx = px - this.x, dz = pz - this.z, dist = Math.hypot(dx, dz);
     const env = G.env;
-    if (this.state === 'captured') { this.speed = 0; this.anim(dt); return; }
+    if (this.state === 'captured') { this.speed = 0; this.anim(dt, G); return; }
 
     // Dose decays once 10 s pass without a hit.
     if (this.state !== 'drowsy' && G.time - this.lastHit > 10) this.dose = Math.max(0, this.dose - 0.04 * dt);
@@ -114,13 +114,13 @@ export class Tiger {
       if (dist > 120 && this.stateT > 8) this.setState('hide');
       // Cornered: player close and the escape probe is blocked.
       if (dist < 12 && this.stateT > 2 && this.blockedT > 0.6) this.setState('charge');
-      if (this.roarT <= 0 && dist < 60) { sfx.roar(dist); this.roarT = 6 + Math.random() * 6; G.onRoar(this); }
+      if (this.roarT <= 0 && dist < 60) { sfx.roar(dist); this.roarAnim = 1.3; this.roarT = 6 + Math.random() * 6; G.onRoar(this); }
     } else if (st === 'charge') {
       this.chargeT += dt;
       if (this.stateT < 1.5 && dist > 2) { tx = px; tz = pz; desiredSpeed = SPEED.sprint; }
       else {
         desiredSpeed = 0;
-        if (!this.swatted) { this.swatted = true; sfx.roar(dist); G.onRoar(this); if (dist < 2.6) G.knockPlayer(this); }
+        if (!this.swatted) { this.swatted = true; sfx.roar(dist); this.roarAnim = 1.3; G.onRoar(this); if (dist < 2.6) G.knockPlayer(this); }
         if (this.stateT > 2.3) { this.swatted = false; this.panic = Math.min(100, this.panic + 20); this.setState('flee'); }
       }
     } else if (st === 'drowsy') {
@@ -169,16 +169,22 @@ export class Tiger {
     // Pugmarks every 4 m on land.
     this.pugDist += this.speed * dt;
     if (this.pugDist > 4 && !this.inWater) { this.pugDist = 0; G.dropPug(this.x, this.z, this.yaw); }
-    this.anim(dt);
+    this.anim(dt, G);
   }
 
-  anim(dt) {
+  anim(dt, G) {
     this.place();
     const s = this.state;
-    animateQuadruped(this.mesh, this.t, this.speed, s === 'captured' ? 'drowsy' : s);
+    this.roarAnim = Math.max(0, this.roarAnim - dt);
+    // Look toward the player when stalking or nearby.
+    if (G && (s === 'stalk' || s === 'roam')) {
+      const want = Math.atan2(G.player.x - this.x, G.player.z - this.z) - this.yaw;
+      const d = Math.atan2(Math.sin(want), Math.cos(want));
+      this.lookYaw += (clamp(d, -0.9, 0.9) * (Math.hypot(G.player.x - this.x, G.player.z - this.z) < 40 ? 1 : 0) - this.lookYaw) * Math.min(1, dt * 3);
+    } else this.lookYaw *= 0.9;
+    this.mesh.userData.animate(dt, this.speed, s, { drowsyT: this.drowsyT, roar: this.roarAnim > 0, lookYaw: this.lookYaw });
     const lying = (s === 'drowsy' && this.drowsyT > 8) || s === 'captured';
-    this.mesh.rotation.z = lying ? 1.3 : (s === 'drowsy' ? Math.sin(this.t * 2) * 0.12 : 0);
-    if (this.inWater) this.mesh.position.y = -0.9;
+    if (this.inWater) this.mesh.position.y = -0.75;
     this.zzz.visible = lying; this.zzz.position.set(this.x, 2.4 + Math.sin(this.t * 2) * 0.3, this.z);
   }
 

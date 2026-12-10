@@ -86,15 +86,16 @@ export function makePerson(role = 'civ', seed = Math.random()) {
   if (role === 'ranger') { top = mat(0x6b7a3a); bottom = mat(0x5a6630); }
   if (role === 'police') { top = mat(0xc9a86a); bottom = mat(0xc9a86a); }
   if (role === 'reporter') { top = mat(0xd8d8d8); bottom = mat(0x222244); }
-  const lungi = role === 'civ' && seed > 0.55;
+  if (role === 'pilgrim') { top = mat(0x111111); bottom = mat(0x111111); }
+  const lungi = (role === 'civ' && seed > 0.55) || role === 'pilgrim';
   const legs = [];
   for (const x of [-0.13, 0.13]) {
     const p = new THREE.Group(); p.position.set(x, 0.9, 0); root.add(p);
-    part(box(0.2, 0.9, 0.22), lungi ? mat(0xf5f5f0) : bottom, 0, -0.45, 0, p);
+    part(box(0.2, 0.9, 0.22), lungi ? mat(role === 'pilgrim' ? 0x111111 : 0xf5f5f0) : bottom, 0, -0.45, 0, p);
     part(box(0.2, 0.08, 0.3), mat(0x2b1d12), 0, -0.88, 0.04, p);
     legs.push(p);
   }
-  if (lungi) part(box(0.5, 0.6, 0.32), mat(0xf5f5f0), 0, 0.62, 0, root);
+  if (lungi) part(box(0.5, 0.6, 0.32), mat(role === 'pilgrim' ? 0x111111 : 0xf5f5f0), 0, 0.62, 0, root);
   part(box(0.5, 0.65, 0.3), top, 0, 1.25, 0, root);
   const arms = [];
   for (const x of [-0.32, 0.32]) {
@@ -207,7 +208,7 @@ const personBakeCache = [];
 // Cheap crowd person: 8 pre-baked variants reused (geometry shared).
 export function makePersonLite(seed) {
   const i = Math.floor(seed * 8);
-  if (!personBakeCache[i]) personBakeCache[i] = bake(makePerson('civ', (i + 0.5) / 8 + 0.013)).geometry;
+  if (!personBakeCache[i]) personBakeCache[i] = bake(makePerson(i === 7 ? 'pilgrim' : 'civ', (i + 0.5) / 8 + 0.013)).geometry; // variant 7: Sabarimala season pilgrim in black
   const m = new THREE.Mesh(personBakeCache[i], bakedMat); m.castShadow = false; return m;
 }
 const vehBakeCache = new Map();

@@ -19,7 +19,7 @@ export const MAP = {
   rail: [[-40, -700], [-55, -400], [-65, -150], [-70, 100], [-80, 350], [-100, 700]],
   zoo: { x0: 70, x1: 660, z0: -380, z1: 300 },
   lake: { x: 230, z: -200, rx: 95, rz: 55, name: 'Otteri Lake' },
-  enclosure: { x: 470, z: -120, r: 28 },           // Raja's home
+  enclosure: { x: 470, z: -120, r: 28 },           // Raja's home (replaced by applyOSM on the live map)
   landmarks: [
     { id: 'gate', name: 'Zoo Main Gate', x: 70, z: 0 },
     { id: 'station', name: 'Vandalur Station', x: -75, z: -380 },
@@ -32,8 +32,40 @@ export const MAP = {
     { id: 'temple', name: 'Amman Kovil', x: -150, z: -250 },
     { id: 'lake', name: 'Otteri Lake', x: 230, z: -200 },
     { id: 'urapakkam', name: 'Urapakkam', x: 250, z: 650 },
+    { id: 'enclosure', name: 'Tiger Enclosure', x: 470, z: -120 },
   ],
 };
+
+// Live map: when tools/fetch-osm.sh has produced src/osm-map.js, real OpenStreetMap geometry replaces the sketch above.
+const OSM = Object.values(import.meta.glob('./osm-map.js', { eager: true }))[0]?.OSM;
+if (OSM) applyOSM(OSM);
+function applyOSM(o) {
+  MAP.live = true; MAP.half = o.half; MAP.roads = o.roads; if (o.rail) MAP.rail = o.rail;
+  MAP.buildings = o.buildings; MAP.green = o.green; MAP.waterPolys = o.water; MAP.source = o.source;
+  const bbox = p => { const xs = p.map(q => q[0]), zs = p.map(q => q[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; };
+  if (o.zoo) { MAP.zoo = bbox(o.zoo); MAP.zooPoly = o.zoo; }
+  const Z = MAP.zoo, zc = [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
+  // Otteri: the largest water body inside the zoo box.
+  const lakes = o.water.map(p => ({ p, b: bbox(p) })).filter(w => w.b.x0 >= Z.x0 - 50 && w.b.x1 <= Z.x1 + 50 && w.b.z0 >= Z.z0 - 50 && w.b.z1 <= Z.z1 + 50)
+    .sort((a, b) => (b.b.x1 - b.b.x0) * (b.b.z1 - b.b.z0) - (a.b.x1 - a.b.x0) * (a.b.z1 - a.b.z0));
+  if (lakes[0]) { const b = lakes[0].b; MAP.lake = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, rx: (b.x1 - b.x0) / 2, rz: (b.z1 - b.z0) / 2, name: 'Otteri Lake' }; MAP.lakePoly = lakes[0].p; }
+  // Gate: the zoo boundary point nearest the main highway (GST Road).
+  const hw = o.roads.filter(r => r.kind === 'highway');
+  let gate = [Z.x0, zc[1]], best = Infinity;
+  for (const q of MAP.zooPoly || []) for (const r of hw) for (const p of r.pts) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best) { best = d; gate = q; } }
+  const away = Math.atan2(gate[0] - zc[0], gate[1] - zc[1]);
+  const north = hw.flatMap(r => r.pts).sort((a, b) => a[1] - b[1])[0] || [0, -o.half];
+  const set = (id, x, z, name) => { const l = MAP.landmarks.find(l => l.id === id); if (l) Object.assign(l, { x, z }, name ? { name } : {}); };
+  set('gate', gate[0], gate[1]);
+  set('teakadai', gate[0] + Math.sin(away) * 45, gate[1] + Math.cos(away) * 45);
+  set('lake', MAP.lake.x, MAP.lake.z);
+  set('enclosure', zc[0] + (Z.x1 - Z.x0) * 0.2, zc[1]); MAP.enclosure = { x: zc[0] + (Z.x1 - Z.x0) * 0.2, z: zc[1], r: 28 };
+  set('perungalathur', north[0], north[1] + 40);
+  for (const l of o.landmarks) set(l.id, l.x, l.z, l.name);
+  const st = MAP.landmarks.find(l => l.id === 'station'); set('junction', st.x + 60, st.z);
+}
+// Positions are written relative to landmarks so missions work on both the sketch and the live map.
+export const at = (id, dx = 0, dz = 0) => { const l = MAP.landmarks.find(l => l.id === id); return [l.x + dx, l.z + dz]; };
 
 export const DIALOGUE = {
   auto: [
@@ -123,11 +155,11 @@ export const FACTS = [
 
 // Missions. Twists are driven by these flags inside game.js.
 export const MISSIONS = [
-  { id: 'P', title: 'Day One, Da', area: 'Zoo Gate', brief: 'Training day. Raja is half asleep near the gate. Learn to track, dart and net.', player: [40, 5], tiger: [130, -40], time: 'noon', rain: 0, timer: 300, tutorial: true, dose0: 0.68, panic: false, traffic: 0.3 },
-  { id: 'M1', title: 'Gate Open, Puli Out', area: 'Zoo → Reserve Forest', brief: 'Raja kanavula vadai paathu thookathula nadandhu poyitaan. Find him in the scrub. Use the drone.', player: [55, 10], tiger: [480, -60], time: 'dusk', rain: 0, timer: 360, traffic: 0.6 },
-  { id: 'M2', title: 'Otteri Swim Club', area: 'Otteri Lake', brief: 'Raja is cooling off in Otteri. Bait him to the bank and dart him there.', player: [120, -120], tiger: [240, -200], time: 'dawn', rain: 0, timer: 360, swim: true, traffic: 0.5 },
-  { id: 'M3', title: 'GST Road Rush Hour', area: 'GST Road + Station', brief: 'Raja is on GST Road at peak hour. Grab an auto, keep panic under 3 stars.', player: [-10, -120], tiger: [10, -300], time: 'noon', rain: 0, timer: 360, traffic: 2, train: true, startVehicle: 'auto' },
-  { id: 'M4', title: 'Last Bus to KCBT', area: 'Kilambakkam Bus Terminus', brief: 'Raja is hiding between the bus bays. Huge crowd. Every miss is risky.', player: [-60, 330], tiger: [-250, 430], time: 'dusk', rain: 0, timer: 360, crowd: 2.2, maxCivHits: 3, traffic: 1.2 },
-  { id: 'M5', title: 'Monsoon Night Hunt', area: 'Kelambakkam Rd + Forest', brief: 'Heavy rain, no drone. Follow pugmarks with your torch. Lightning helps.', player: [200, -440], tiger: [420, -320], time: 'night', rain: 1, timer: 420, noDrone: true, traffic: 0.4, startVehicle: 'jeep' },
-  { id: 'M6', title: 'ORR Final Chase', area: 'ORR → Perungalathur', brief: 'Raja is heading for Perungalathur. Stop him before he crosses the city edge.', player: [-120, -380], tiger: [-300, -470], time: 'noon', rain: 0, timer: 360, escape: [20, -660], reporterStart: true, traffic: 1.2, startVehicle: 'bus' },
+  { id: 'P', title: 'Day One, Da', area: 'Zoo Gate', brief: 'Training day. Raja is half asleep near the gate. Learn to track, dart and net.', player: at('gate', -30, 5), tiger: at('gate', 60, -40), time: 'noon', rain: 0, timer: 300, tutorial: true, dose0: 0.68, panic: false, traffic: 0.3 },
+  { id: 'M1', title: 'Gate Open, Puli Out', area: 'Zoo → Reserve Forest', brief: 'Raja kanavula vadai paathu thookathula nadandhu poyitaan. Find him in the scrub. Use the drone.', player: at('gate', -15, 10), tiger: at('enclosure', 10, 60), time: 'dusk', rain: 0, timer: 360, traffic: 0.6 },
+  { id: 'M2', title: 'Otteri Swim Club', area: 'Otteri Lake', brief: 'Raja is cooling off in Otteri. Bait him to the bank and dart him there.', player: at('lake', -110, 80), tiger: at('lake', 10, 0), time: 'dawn', rain: 0, timer: 360, swim: true, traffic: 0.5 },
+  { id: 'M3', title: 'GST Road Rush Hour', area: 'GST Road + Station', brief: 'Raja is on GST Road at peak hour. Grab an auto, keep panic under 3 stars.', player: at('gate', -80, -120), tiger: at('junction', -5, 100), time: 'noon', rain: 0, timer: 360, traffic: 2, train: true, startVehicle: 'auto' },
+  { id: 'M4', title: 'Last Bus to KCBT', area: 'Kilambakkam Bus Terminus', brief: 'Raja is hiding between the bus bays. Huge crowd. Every miss is risky.', player: at('kcbt', 180, -90), tiger: at('kcbt', -10, 10), time: 'dusk', rain: 0, timer: 360, crowd: 2.2, maxCivHits: 3, traffic: 1.2 },
+  { id: 'M5', title: 'Monsoon Night Hunt', area: 'Kelambakkam Rd + Forest', brief: 'Heavy rain, no drone. Follow pugmarks with your torch. Lightning helps.', player: at('junction', 185, -40), tiger: at('enclosure', -50, -200), time: 'night', rain: 1, timer: 420, noDrone: true, traffic: 0.4, startVehicle: 'jeep' },
+  { id: 'M6', title: 'ORR Final Chase', area: 'ORR → Perungalathur', brief: 'Raja is heading for Perungalathur. Stop him before he crosses the city edge.', player: at('junction', -135, 20), tiger: at('junction', -315, -70), time: 'noon', rain: 0, timer: 360, escape: at('perungalathur', 0, -20), reporterStart: true, traffic: 1.2, startVehicle: 'bus' },
 ];

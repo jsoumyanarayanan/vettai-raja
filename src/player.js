@@ -1,5 +1,5 @@
 // Officer Vetri: on-foot controller, kit, and entering/leaving vehicles.
-import { makePerson, animatePerson } from './models.js';
+import { makeRanger } from './ranger.js';
 import { collide, inLake } from './world.js';
 import { MAP } from './data.js';
 import { clamp, angDiff } from './util.js';
@@ -9,10 +9,10 @@ const NOISE = { auto: 25, bike: 30, jeep: 35, car: 28, bus: 45, bigbus: 45 };
 
 export class Player {
   constructor(scene, x, z) {
-    this.mesh = makePerson('ranger', 0.3); scene.add(this.mesh);
+    this.mesh = makeRanger(); scene.add(this.mesh);
     this.x = x; this.z = z; this.yaw = Math.PI / 2; this.speed = 0; this.t = 0;
     this.stamina = 100; this.hp = 100; this.knockT = 0; this.vehicle = null;
-    this.mag = 6; this.reserve = 12; this.reloadT = 0; this.nets = 2; this.baits = 3;
+    this.mag = 6; this.reserve = 30; this.reloadT = 0; this.nets = 4; this.baits = 6; this.kit = {}; this.thermalT = 0;
     this.droneCD = 0; this.droneT = 0; this.aimT = 0; this.aimYaw = 0;
   }
   noise(env) {
@@ -31,23 +31,22 @@ export class Player {
     }
     this.mesh.visible = true;
     if (this.knockT > 0) {
-      this.knockT -= dt; this.mesh.rotation.x = -Math.PI / 2; this.mesh.position.y = 0.3; this.speed = 0;
-      if (this.knockT <= 0) { this.mesh.rotation.x = 0; this.mesh.position.y = 0; }
+      this.knockT -= dt; this.speed = 0;
+      this.mesh.position.set(this.x, 0, this.z); this.mesh.userData.animate(dt, 0, false, this.knockT > 0);
       return;
     }
     const inp = G.input, mv = inp.move;
     const mag = Math.min(1, Math.hypot(mv.x, mv.y));
     let target = 0;
     if (mag > 0.1) {
-      const sprint = inp.sprint && this.stamina > 2;
+      const sprint = inp.sprint; // Vetri never runs out of energy
       target = sprint ? 7 : mag > 0.6 ? 4.5 : 2;
-      this.stamina = clamp(this.stamina + (sprint ? -20 : target > 3 ? 5 : 15) * dt, 0, 100);
       // Camera-relative movement.
       const camYaw = G.camYaw;
       const want = camYaw + Math.atan2(-mv.x, mv.y); // camYaw = camera forward heading
       if (this.aimT <= 0) this.yaw += clamp(angDiff(this.yaw, want), -10 * dt, 10 * dt);
       this.moveYaw = want;
-    } else this.stamina = clamp(this.stamina + 15 * dt, 0, 100);
+    }
     if (this.aimT > 0) this.yaw += angDiff(this.yaw, this.aimYaw) * Math.min(1, dt * 18);
     this.speed += clamp(target - this.speed, -25 * dt, 18 * dt);
     if (this.speed > 0.05) {
@@ -58,7 +57,7 @@ export class Player {
       else G.hint('Otteri-la neenthamudiyaadhu! Bait use pannu.');
     }
     this.mesh.position.set(this.x, 0, this.z); this.mesh.rotation.y = this.yaw;
-    animatePerson(this.mesh, this.t, this.speed, this.aimT > 0);
+    this.mesh.userData.animate(dt, this.speed, this.aimT > 0, false);
   }
   enter(v, scene) {
     this.vehicle = v; v.ai = 'player'; v.lane = null; this.mesh.visible = false; void scene;

@@ -1,6 +1,6 @@
 // Game orchestration: one run = one mission or one Daily Puli Rescue.
 import * as THREE from 'three';
-import { MAP, MISSIONS, DIALOGUE } from './data.js';
+import { MAP, MISSIONS, DIALOGUE, at } from './data.js';
 import { world, collide, onRoad, inLake, addCollider, removeCollider, nearestRoad } from './world.js';
 import { Tiger } from './tiger.js';
 import { Player } from './player.js';
@@ -10,6 +10,7 @@ import { input, consume } from './input.js';
 import { sfx, setEngine, setRain, setIntensity } from './audio.js';
 import { clamp, angDiff, mulberry32, pick, rescueNo } from './util.js';
 import { makeVehicle } from './models.js';
+import { Kit, TOOLS } from './kit.js';
 
 const DART_GEO = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 4), DART_MAT = new THREE.MeshBasicMaterial({ color: 0xff3366 });
 const BAIT_GEO = new THREE.DodecahedronGeometry(0.4, 0), BAIT_MAT = new THREE.MeshLambertMaterial({ color: 0xb03030 });
@@ -36,6 +37,7 @@ export class Game {
     this.pugs = makePugPool(scene, 140);
     this.markers = makeMarkers(scene);
     this.rainFx = makeRain(scene, quality.low ? 900 : 1500);
+    this.kit = new Kit(scene);
     this.camYaw = Math.PI / 2; this.camPitch = 0.32; this.lookIdle = 0;
     this.tmpV = new THREE.Vector3();
   }
@@ -47,7 +49,7 @@ export class Game {
     let M;
     if (cfg.mode === 'mission') M = { ...MISSIONS[cfg.index] };
     else M = this.huntConfig(cfg.seed);
-    this.M = M;
+    this.M = M; M.player = [...M.player]; M.tiger = [...M.tiger];
     const rnd = mulberry32(cfg.seed || 7);
     this.rnd = rnd;
     this.time = 0; this.timeLeft = M.timer; this.over = false; this.result = null;
@@ -63,11 +65,12 @@ export class Game {
     this.player = new Player(this.scene, M.player[0], M.player[1]);
     this.player.yaw = Math.atan2(M.tiger[0] - M.player[0], M.tiger[1] - M.player[1]);
     this.camYaw = this.player.yaw;
-    if (M.extraDarts) this.player.reserve += 6;
-    if (M.oneNet) this.player.nets = 1;
-    this.tiger = new Tiger(this.scene, M.tiger[0], M.tiger[1], { swim: M.swim, escape: M.escape, dose0: M.dose0, panic0: M.tutorial ? 0 : 25 });
+    if (M.extraDarts) this.player.reserve += 12;
+    if (M.oneNet) this.player.nets = 2;
+    this.tiger = new Tiger(this.scene, M.tiger[0], M.tiger[1], { quality: this.quality, swim: M.swim, escape: M.escape, dose0: M.dose0, panic0: M.tutorial ? 0 : 25 });
     if (M.sprinter) this.tiger.sprintBoost = 1.15;
     if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
+    this.kit.reset(this);
     this.traffic = new Traffic(this.scene); this.traffic.mult = M.traffic ?? 1;
     for (const p of world.parked) this.traffic.addParked(p);
     if (M.startVehicle) {
@@ -95,7 +98,7 @@ export class Game {
     const tods = ['dawn', 'noon', 'dusk', 'night'];
     const mods = [], pool = [...MODS];
     for (let i = 0; i < 2; i++) mods.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
-    const starts = [[-10, -120], [-60, 330], [40, 5], [-30, -350], [150, -440], [-300, 0]];
+    const starts = [at('gate', -80, -120), at('kcbt', 180, -90), at('gate', -30, 5), at('station', 45, 30), at('junction', 135, -40), at('temple', -150, 250)];
     const st = starts[Math.floor(r() * starts.length)];
     let tg;
     for (let i = 0; i < 50; i++) {
@@ -123,7 +126,7 @@ export class Game {
     (this.baits || []).forEach(b => this.scene.remove(b.mesh));
     (this.darts || []).forEach(d => this.scene.remove(d.mesh));
     this.darts = []; this.cage = null;
-    this.pugs.clear();
+    this.pugs.clear(); this.kit.clear();
     setEngine(false); setIntensity(0); setRain(0); this.rainFx.update(0, this.camera.position, 0);
   }
 
@@ -154,9 +157,8 @@ export class Game {
   onRoar(t) { this.knownTiger = { x: t.x + (Math.random() - 0.5) * 20, z: t.z + (Math.random() - 0.5) * 20, t: this.time, kind: 'roar' }; this.hud.flashRoar(); }
   knockPlayer() {
     const P = this.player; if (P.vehicle || P.knockT > 0) return;
-    P.hp -= 25; P.knockT = 2; this.hud.hurt(); sfx.crash();
-    this.say('boss', P.hp > 0 ? 'Vetri thadukki vizhundhutaan! Ezhundhiru da! Avan fake charge dhaan pannaan.' : 'Vetri full tired!');
-    if (P.hp <= 0) this.fail('Vetri full tired! Rest eduthu retry pannu. (Cartoon trip, yaarukum adi illa.)');
+    P.knockT = 1.2; this.hud.hurt(); sfx.crash(); // never out of energy: a stumble, no health loss
+    this.say('boss', 'Vetri thadukki vizhundhutaan! Ezhundhiru da! Avan fake charge dhaan pannaan.');
   }
   vehicleCrash(v, rel) {
     if ((v._crashT || 0) > this.time) return; v._crashT = this.time + 0.6;
@@ -191,12 +193,13 @@ export class Game {
 
     this.handleActions();
     P.update(dt, G);
-    if (this.M.tutorial && this.tutStep < 3) T.anim(dt); else T.update(dt, G);
+    if (this.M.tutorial && this.tutStep < 3) T.anim(dt, G); else T.update(dt, G);
     this.traffic.jam = this.stars >= 4 ? 1 : 0;
-    this.traffic.maintain(P.x, P.z, this.quality.low ? 14 : 22);
+    this.traffic.maintain(P.x, P.z, (this.quality.low ? 14 : 22) * (this.env.night ? 0.35 : this.env.tod === 'dusk' ? 0.6 : 1));
     this.traffic.update(dt, G);
     this.crowd.update(dt, G);
     this.separateFromVehicles();
+    this.kit.update(dt, G);
     this.updateDarts(dt);
     this.updatePanic(dt);
     this.updateReporter(dt);
@@ -227,7 +230,7 @@ export class Game {
   handleActions() {
     const P = this.player, T = this.tiger;
     // Enter / exit vehicles.
-    const nearV = P.vehicle ? null : this.nearestVehicle(4.5);
+    const nearV = P.vehicle ? null : this.nearestVehicle(7);
     this.nearV = nearV;
     if (consume('enter')) {
       if (P.vehicle) { P.exit(); setEngine(false); }
@@ -254,6 +257,8 @@ export class Game {
     if (consume('net') || consume('act')) this.action();
     if (consume('bait')) this.dropBait();
     if (consume('map')) this.hud.toggleBigMap();
+    if (consume('call')) this.kit.callVehicle(this);
+    for (const id of Object.keys(TOOLS)) if (consume('tool:' + id)) this.kit.use(id, this);
   }
   action() {
     const P = this.player, T = this.tiger, d = Math.hypot(T.x - P.x, T.z - P.z);
@@ -306,6 +311,7 @@ export class Game {
       let p = 0.95 - dist / 60 - T.speed * 0.028 - (world.coverAt(T.x, T.z) > 0.5 ? 0.15 : 0);
       if (T.state === 'drowsy' || T.speed < 0.5) p = 0.97;
       p = clamp(p, 0.15, 0.97);
+      if (this.M.tutorial) p = 1; // training darts always land
       hitTiger = Math.random() < p;
       ex = T.x + (hitTiger ? 0 : (Math.random() - 0.5) * 6); ez = T.z + (hitTiger ? 0 : (Math.random() - 0.5) * 6);
     } else { ex = P.x + Math.sin(yaw) * 25; ez = P.z + Math.cos(yaw) * 25; }
@@ -313,7 +319,7 @@ export class Game {
     const L = Math.hypot(ex - P.x, ez - P.z), steps = Math.floor(L / 1.5), los = { x: 0, z: 0 };
     for (let i = 2; i < steps; i++) {
       const k = i / steps, x = P.x + (ex - P.x) * k, z = P.z + (ez - P.z) * k;
-      if (collide(x, z, 0.1, los).hit) { ex = x; ez = z; hitTiger = false; break; }
+      if (!this.M.tutorial && collide(x, z, 0.1, los).hit) { ex = x; ez = z; hitTiger = false; break; }
     }
     // A civilian in the line of fire takes the dart instead (dozes off, big panic).
     const civ = this.crowd.blocking(P.x, P.z, ex, ez);
@@ -358,13 +364,16 @@ export class Game {
     if (P.vehicle) return this.hint('Vandi-la irundhu bait poda mudiyaadhu.');
     if (P.baits <= 0) return this.hint('Bait theernthuduchu.');
     P.baits--;
-    const m = new THREE.Mesh(BAIT_GEO, BAIT_MAT);
     const x = P.x + Math.sin(P.yaw) * 1.5, z = P.z + Math.cos(P.yaw) * 1.5;
-    m.position.set(x, 0.3, z); this.scene.add(m);
-    this.baits.push({ x, z, mesh: m, eaten: false });
+    this.placeBait(x, z);
     // Civilians near meat raise panic.
     if (this.crowd.list.some(c => c.active && Math.hypot(c.x - x, c.z - z) < 10)) this.addPanic(6, 'bait');
     this.hint('🍖 Bait vechachu. Thalli nillu, avan varuvaan (40 m radius).');
+  }
+
+  placeBait(x, z, cage = false) {
+    const m = new THREE.Mesh(BAIT_GEO, BAIT_MAT); m.position.set(x, 0.3, z); this.scene.add(m);
+    const b = { x, z, mesh: m, eaten: false, cage }; this.baits.push(b); return b;
   }
 
   // ---------- Systems ----------
@@ -512,13 +521,14 @@ export class Game {
 
   // ---------- Tutorial ----------
   layTutorialTrail() {
-    for (let i = 0; i <= 12; i++) { const k = i / 12; this.pugs.drop(100 + (130 - 100) * k, -20 + (-40 + 20) * k, 0.9, 0, true); }
+    const [gx, gz] = at('gate');
+    for (let i = 0; i <= 12; i++) { const k = i / 12; this.pugs.drop(gx + 30 + 30 * k, gz - 20 - 20 * k, 0.9, 0, true); }
   }
   updateTutorial() {
     const P = this.player, T = this.tiger, s = this.tutStep;
     const steps = [
-      { text: input.isTouch ? '1/5 · Left side drag panni gate-kku po (green marker)' : '1/5 · WASD / arrows to walk to the gate (green marker)', at: [70, 0], r: 6 },
-      { text: input.isTouch ? '2/5 · Stick-a full-aa thallu = sprint. Pugmarks kitta po' : '2/5 · Hold Shift to sprint to the pugmarks', at: [100, -20], r: 6 },
+      { text: input.isTouch ? '1/5 · Left side drag panni gate-kku po (green marker)' : '1/5 · WASD / arrows to walk to the gate (green marker)', at: at('gate'), r: 6 },
+      { text: input.isTouch ? '2/5 · Stick-a full-aa thallu = sprint. Pugmarks kitta po' : '2/5 · Hold Shift to sprint to the pugmarks', at: at('gate', 30, -20), r: 6 },
       { text: '3/5 · Orange pugmarks follow pannu. Raja inga dhaan irukkaan', at: [T.x, T.z], r: 20 },
       { text: input.isTouch ? '4/5 · DART button press pannu (25 m range)' : '4/5 · Press Space (or click) to fire a dart', at: null },
       { text: input.isTouch ? '5/5 · Avan thoonguraan! NET button!' : '5/5 · He is drowsy! Press F to throw the net', at: null },
@@ -553,7 +563,7 @@ export class Game {
     this.cutT += dt;
     const T = this.tiger, P = this.player;
     if (this.cage) this.cage.position.y = Math.max(0, 8 - Math.max(0, this.cutT - 0.45) * 12);
-    T.anim(dt); this.markers.update(this, false);
+    T.anim(dt, this); this.markers.update(this, false);
     const a = this.cutT * 0.6 + T.yaw, cx = this.win ? T.x : P.x, cz = this.win ? T.z : P.z, r = this.cutT < 0.5 ? 6.5 : 9;
     this.camera.position.set(cx + Math.sin(a) * r, this.cutT < 0.5 ? 2.8 : 4.5, cz + Math.cos(a) * r);
     this.camera.lookAt(cx, 1, cz);
@@ -663,7 +673,7 @@ function makeMarkers(scene) {
       t += dt;
       ring.visible = !!goal; if (goal) { ring.position.set(goal[0], 0.12, goal[1]); ring.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
       const T = G.tiger, P = G.player;
-      beam.visible = P.droneT > 0 || (G.knownTiger?.kind === 'flash' && G.time - G.knownTiger.t < 0.6);
+      beam.visible = P.droneT > 0 || P.thermalT > 0 || (G.knownTiger?.kind === 'flash' && G.time - G.knownTiger.t < 0.6);
       if (beam.visible) beam.position.set(T.x, 15, T.z);
       arrow.visible = visible && T.state !== 'captured';
       if (arrow.visible) arrow.position.set(T.x, 4 + Math.sin(t * 4) * 0.3, T.z);

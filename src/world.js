@@ -6,7 +6,7 @@ import { mat, makeTree, makeLabelSprite, makeVehicle } from './models.js';
 import { mulberry32 } from './util.js';
 
 // Loop path tweaked so it skirts Otteri Lake instead of crossing it.
-MAP.roads.find(r => r.id === 'loop').pts = [[70, 0], [150, -60], [200, -90], [340, -120], [460, -230], [540, -140], [520, 40], [400, 160], [250, 180], [130, 80], [70, 0]];
+const loopRoad = MAP.roads.find(r => r.id === 'loop'); if (loopRoad) loopRoad.pts = [[70, 0], [150, -60], [200, -90], [340, -120], [460, -230], [540, -140], [520, 40], [400, 160], [250, 180], [130, 80], [70, 0]];
 
 // ---------------- Colliders (uniform grid) ----------------
 const CELL = 16;
@@ -72,10 +72,15 @@ export function nearestRoad(px, pz) {
   return { road: best, dist: bd };
 }
 export function onRoad(x, z) { return nearestRoad(x, z).dist < 0; }
+function inPoly(x, z, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
 export function inLake(x, z, pad = 0) {
+  if (MAP.waterPolys) { // live map: every OSM water body blocks walking
+    for (const p of MAP.waterPolys) { if (inPoly(x, z, p)) return pad >= 0 || distToPolyline(x, z, p) > -pad; if (pad > 0 && distToPolyline(x, z, p) < pad) return true; }
+    return false;
+  }
   const L = MAP.lake, dx = (x - L.x) / (L.rx + pad), dz = (z - L.z) / (L.rz + pad); return dx * dx + dz * dz < 1;
 }
-export function inZoo(x, z) { const Z = MAP.zoo; return x > Z.x0 && x < Z.x1 && z > Z.z0 && z < Z.z1; }
+export function inZoo(x, z) { const Z = MAP.zoo; if (!(x > Z.x0 && x < Z.x1 && z > Z.z0 && z < Z.z1)) return false; return MAP.zooPoly ? inPoly(x, z, MAP.zooPoly) : true; }
 
 // Lanes for traffic: left-hand traffic (India), so each lane is offset to the driver's left.
 export function buildLanes() {
@@ -153,6 +158,12 @@ export function buildWorld(scene, quality) {
     g.fillStyle = `rgba(${40 + rnd() * 40},${90 + rnd() * 50},30,0.35)`; g.fillRect(px(wx), px(wz), 4, 4);
   }
   g.fillStyle = '#7d6a4c'; g.fillRect(px(-330), px(370), px(-150) - px(-330), px(475) - px(370));           // KCBT apron
+  if (MAP.live) { // repaint from real land use
+    g.fillStyle = '#9a8a62'; g.fillRect(0, 0, 1024, 1024);
+    const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, z], i) => i ? g.lineTo(px(x), px(z)) : g.moveTo(px(x), px(z))); g.fill(); };
+    for (const p of MAP.green || []) poly(p, '#5f8a3e');
+    if (MAP.zooPoly) poly(MAP.zooPoly, '#4f7a35');
+  }
   const tex = new THREE.CanvasTexture(gc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ map: tex }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -200,11 +211,12 @@ export function buildWorld(scene, quality) {
   scene.add(new THREE.Mesh(mergeGeometries(railGeos), mat(0x9aa0a8)));
   world.trainPath = rail;
   // Station platform + building (east of tracks, west of GST).
-  addBox(scene, -47, -390, 6, 1, 80, mat(0xbdb3a1));
-  addBox(scene, -47, -390, 6, 0.2, 60, mat(0x8a3d2c), 4.5, true);   // canopy
-  for (let z = -415; z <= -365; z += 10) addBox(scene, -45, z, 0.3, 4.4, 0.3, mat(0x555555), 0, true);
-  addBox(scene, -85, -385, 14, 6, 26, mat(0xe8d9a8)); addBox(scene, -85, -385, 15, 0.6, 27, mat(0x8a3d2c), 6);
-  label(scene, 'VANDALUR  வண்டலூர்', -47, 6.2, -390, '#111', '#f7d52a', 0.9);
+  const stn = MAP.landmarks.find(l => l.id === 'station'), sx = stn.x + (MAP.live ? 8 : 28), sz = stn.z - (MAP.live ? 0 : 10);
+  addBox(scene, sx, sz, 6, 1, 80, mat(0xbdb3a1));
+  addBox(scene, sx, sz, 6, 0.2, 60, mat(0x8a3d2c), 4.5, true);   // canopy
+  for (let z = sz - 25; z <= sz + 25; z += 10) addBox(scene, sx + 2, z, 0.3, 4.4, 0.3, mat(0x555555), 0, true);
+  addBox(scene, sx - 38, sz + 5, 14, 6, 26, mat(0xe8d9a8)); addBox(scene, sx - 38, sz + 5, 15, 0.6, 27, mat(0x8a3d2c), 6);
+  label(scene, 'VANDALUR  வண்டலூர்', sx, 6.2, sz, '#111', '#f7d52a', 0.9);
 
   // --- Zoo walls with the main gate gap ---
   const wallM = mat(0xc9b48a);
@@ -212,15 +224,28 @@ export function buildWorld(scene, quality) {
     const w = Math.abs(x1 - x0) || 1, d = Math.abs(z1 - z0) || 1;
     addBox(scene, (x0 + x1) / 2, (z0 + z1) / 2, w, 2.6, d, wallM);
   };
-  wall(Z.x0, Z.z0, Z.x0, -10); wall(Z.x0, 10, Z.x0, Z.z1);
-  wall(Z.x0, Z.z0, Z.x1, Z.z0); wall(Z.x0, Z.z1, Z.x1, Z.z1);
-  // Gate arch with Tamil + English name.
-  addBox(scene, Z.x0, -11, 2, 9, 2, mat(0xa0522d)); addBox(scene, Z.x0, 11, 2, 9, 2, mat(0xa0522d));
-  addBox(scene, Z.x0, 0, 2.5, 2.4, 24, mat(0x2e6b3a), 8.2, true);
-  const sign = signPlane('அறிஞர் அண்ணா உயிரியல் பூங்கா', 'ARIGNAR ANNA ZOOLOGICAL PARK', 22, 2.2);
-  sign.position.set(Z.x0 - 1.3, 9.4, 0); sign.rotation.y = -Math.PI / 2; scene.add(sign);
-  // Ticket counter + parking
-  addBox(scene, Z.x0 + 15, -22, 10, 3.5, 6, mat(0xd8c9a0));
+  const gateL = MAP.landmarks.find(l => l.id === 'gate');
+  if (MAP.zooPoly) { // live map: wall follows the real boundary, open at the gate
+    const wm = new THREE.MeshLambertMaterial({ color: 0xc9b48a }), geos = [];
+    const P = MAP.zooPoly;
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (Math.hypot(mx - gateL.x, mz - gateL.z) < 14) continue;
+      const g = new THREE.BoxGeometry(0.6, 2.6, L).toNonIndexed(); g.deleteAttribute('uv'); g.rotateY(Math.atan2(bx - ax, bz - az)); g.translate(mx, 1.3, mz); geos.push(g);
+      for (let k = 0; k <= L; k += 1.5) addCollider({ type: 'circle', x: ax + (bx - ax) * k / L, z: az + (bz - az) * k / L, r: 0.5 });
+    }
+    if (geos.length) scene.add(new THREE.Mesh(mergeGeometries(geos), wm));
+  } else { wall(Z.x0, Z.z0, Z.x0, -10); wall(Z.x0, 10, Z.x0, Z.z1); wall(Z.x0, Z.z0, Z.x1, Z.z0); wall(Z.x0, Z.z1, Z.x1, Z.z1); }
+  // Gate arch with Tamil + English name, facing out toward GST Road.
+  const zc = [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2], gYaw = Math.atan2(gateL.x - zc[0], gateL.z - zc[1]);
+  const arch = new THREE.Group();
+  for (const s of [-11, 11]) { const p = new THREE.Mesh(new THREE.BoxGeometry(2, 9, 2), mat(0xa0522d)); p.position.set(s, 4.5, 0); arch.add(p); }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(24, 2.4, 2.5), mat(0x2e6b3a)); beam.position.y = 9.4; arch.add(beam);
+  const sign = signPlane('அறிஞர் அண்ணா உயிரியல் பூங்கா', 'ARIGNAR ANNA ZOOLOGICAL PARK', 22, 2.2); sign.position.set(0, 9.4, 1.3); arch.add(sign);
+  arch.position.set(gateL.x, 0, gateL.z); arch.rotation.y = gYaw; scene.add(arch);
+  for (const s of [-11, 11]) addCollider({ type: 'circle', x: gateL.x + Math.cos(gYaw) * s, z: gateL.z - Math.sin(gYaw) * s, r: 1.2 });
+  // Ticket counter just inside the gate.
+  addBox(scene, gateL.x - Math.sin(gYaw) * 15 + Math.cos(gYaw) * 18, gateL.z - Math.cos(gYaw) * 15 - Math.sin(gYaw) * 18, 10, 3.5, 6, mat(0xd8c9a0));
   // Raja's enclosure: moat ring + fence posts + den.
   const E = MAP.enclosure;
   const moat = new THREE.Mesh(new THREE.RingGeometry(E.r - 6, E.r, 24), mat(0x356f9e)); moat.rotation.x = -Math.PI / 2; moat.position.set(E.x, 0.06, E.z); scene.add(moat);
@@ -231,12 +256,18 @@ export function buildWorld(scene, quality) {
 
   // --- Otteri Lake ---
   const L = MAP.lake;
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshLambertMaterial({ color: 0x3f7fb5, emissive: 0x0a2236 }));
-  lake.scale.set(L.rx, L.rz, 1); lake.rotation.x = -Math.PI / 2; lake.position.set(L.x, 0.08, L.z); scene.add(lake);
-  const shore = new THREE.Mesh(new THREE.RingGeometry(1, 1.08, 40), mat(0x8c7a52)); shore.scale.set(L.rx, L.rz, 1); shore.rotation.x = -Math.PI / 2; shore.position.set(L.x, 0.07, L.z); scene.add(shore);
+  const waterMat = new THREE.MeshLambertMaterial({ color: 0x3f7fb5, emissive: 0x0a2236 });
+  let lake;
+  if (MAP.waterPolys) { // live map: every real pond and lake, Otteri included
+    const geos = MAP.waterPolys.filter(p => p.length > 3).map(p => { const s = new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z))); const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.translate(0, 0.08, 0); return g; });
+    lake = new THREE.Mesh(mergeGeometries(geos), waterMat); scene.add(lake);
+  } else {
+    lake = new THREE.Mesh(new THREE.CircleGeometry(1, 40), waterMat);
+    lake.scale.set(L.rx, L.rz, 1); lake.rotation.x = -Math.PI / 2; lake.position.set(L.x, 0.08, L.z); scene.add(lake);
+    const shore = new THREE.Mesh(new THREE.RingGeometry(1, 1.08, 40), mat(0x8c7a52)); shore.scale.set(L.rx, L.rz, 1); shore.rotation.x = -Math.PI / 2; shore.position.set(L.x, 0.07, L.z); scene.add(shore);
+    addBox(scene, L.x + 20, L.z + 5, 8, 0.8, 6, mat(0x5c7a3a)); // birds island
+  }
   world.lake = lake;
-  // Birds island
-  addBox(scene, L.x + 20, L.z + 5, 8, 0.8, 6, mat(0x5c7a3a));
 
   // --- Landmarks ---
   // Selvam tea kadai (west side of GST, opposite the gate).
@@ -262,6 +293,7 @@ export function buildWorld(scene, quality) {
   for (let i = 0; i < 5; i++) addBox(scene, cr.x - 40 + i * 22, cr.z + (i % 2) * 18, 16, 10 + (i % 3) * 4, 12, mat(0xe0d4c0));
   label(scene, 'COLLEGE CAMPUS', cr.x, 20, cr.z, '#fff', 'rgba(30,90,60,0.85)', 0.8);
   // Vandalur hill backdrop (north-east, impassable).
+  if (!MAP.live) {
   const hill = new THREE.Mesh(new THREE.ConeGeometry(110, 55, 9), mat(0x5a7a3a)); hill.position.set(610, 0, -600); scene.add(hill);
   addCollider({ type: 'circle', x: 610, z: -600, r: 95 });
   // Highway signs.
@@ -271,6 +303,7 @@ export function buildWorld(scene, quality) {
   // Junction flyover pillars (ORR over GST).
   for (let i = -3; i <= 3; i++) addBox(scene, 15 + i * 14, -405 - i * 4, 2, 7, 2, mat(0xaaa49a));
   const deck = new THREE.Mesh(new THREE.BoxGeometry(100, 1, 14), mat(0xb5afa5)); deck.position.set(15, 7.5, -405); deck.rotation.y = Math.atan2(-4, 14) * -1; scene.add(deck);
+  }
 
   // --- Town buildings (instanced) ---
   const roadsAvoid = (x, z, pad) => {
@@ -282,7 +315,14 @@ export function buildWorld(scene, quality) {
   const zones = [
     [-700, -90, -700, 700, 26, 0.6], [25, 700, -700, -445, 24, 0.75], [25, 68, 60, 300, 18, 0.55], [10, 700, 320, 700, 30, 0.4], [-40, 60, -700, -420, 20, 0.7],
   ];
-  for (const [x0, x1, z0, z1, step, p] of zones)
+  if (MAP.buildings) { // live map: real footprints; heights from OSM levels or a seeded guess
+    for (const b of MAP.buildings) {
+      if (b.pts.length < 4) continue;
+      const xs = b.pts.map(p => p[0]), zs = b.pts.map(p => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      bldg.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: b.h || (1 + Math.floor(rnd() * rnd() * 4)) * 3.3 + 0.5, poly: b.pts });
+    }
+  } else for (const [x0, x1, z0, z1, step, p] of zones)
     for (let x = x0 + step / 2; x < x1; x += step) for (let z = z0 + step / 2; z < z1; z += step) {
       if (rnd() > p) continue;
       const bx = x + (rnd() - 0.5) * step * 0.3, bz = z + (rnd() - 0.5) * step * 0.3;
@@ -301,7 +341,18 @@ export function buildWorld(scene, quality) {
   const winInst = new THREE.InstancedMesh(winGeo, new THREE.MeshLambertMaterial({ color: 0x2a3540, emissive: 0x000000 }), bldg.length * 2);
   const dummy = new THREE.Object3D(), col = new THREE.Color();
   let wi = 0;
+  const footprintGeos = [];
   bldg.forEach((b, i) => {
+    if (b.poly) { // real footprint: extrude it, vertex-coloured; collider is the shrunk bounding box
+      const shape = new THREE.Shape(b.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const g = new THREE.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+      const c = col.setHex(palette[Math.floor(rnd() * palette.length)]), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) { arr[k * 3] = c.r; arr[k * 3 + 1] = c.g; arr[k * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); g.deleteAttribute('uv'); footprintGeos.push(g.toNonIndexed());
+      dummy.scale.set(0, 0, 0); dummy.updateMatrix(); bInst.setMatrixAt(i, dummy.matrix); shopInst.setMatrixAt(i, dummy.matrix); tankInst.setMatrixAt(i, dummy.matrix);
+      const k = 0.8; addCollider({ type: 'box', x0: b.x - b.w * k / 2, x1: b.x + b.w * k / 2, z0: b.z - b.d * k / 2, z1: b.z + b.d * k / 2, h: b.h });
+      return;
+    }
     dummy.position.set(b.x, b.h / 2, b.z); dummy.scale.set(b.w, b.h, b.d); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
     bInst.setMatrixAt(i, dummy.matrix); bInst.setColorAt(i, col.setHex(palette[Math.floor(rnd() * palette.length)]));
     dummy.position.set(b.x, 1.6, b.z); dummy.scale.set(b.w + 0.3, 0.7, b.d + 0.3); dummy.updateMatrix();
@@ -314,6 +365,7 @@ export function buildWorld(scene, quality) {
     addCollider({ type: 'box', x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2, h: b.h });
   });
   winInst.count = wi;
+  if (footprintGeos.length) { const fm = new THREE.Mesh(mergeGeometries(footprintGeos), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); fm.castShadow = quality.shadows; fm.receiveShadow = true; scene.add(fm); }
   [bInst, shopInst, tankInst, winInst].forEach(im => { im.castShadow = quality.shadows; im.receiveShadow = true; scene.add(im); });
   world.windows = winInst;
 
