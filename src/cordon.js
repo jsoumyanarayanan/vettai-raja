@@ -134,7 +134,7 @@ export class Cordon {
         if (o.state === 'investigate' || o.state === 'distract') {
           const tx = o.tx, tz = o.tz, d = Math.hypot(tx - o.x, tz - o.z);
           if (d > 1.5) { o.yaw += angDiff(o.yaw, Math.atan2(tx - o.x, tz - o.z)) * Math.min(1, dt * 5); this.step(o, 2.6, dt); }
-          else { o.yaw += dt * 1.6; o.wait = (o.wait || 0) + dt; if (o.wait > 5) { o.state = 'return'; o.wait = 0; if (Math.random() < 0.5) G.say('civ', 'Police: ' + G.bag('cordon_calm', LINES.calm)); } }
+          else { o.yaw += dt * 1.6; o.wait = (o.wait || 0) + dt; if (o.wait > 5) { o.state = 'return'; o.wait = 0; if (Math.random() < 0.5) G.say('civ', 'Police: ' + G.bag('cordon_calm', LINES.calm), false, o); } }
         } else if (o.state === 'return') {
           const d = Math.hypot(o.hx - o.x, o.hz - o.z);
           if (d > 1.5) { o.yaw += angDiff(o.yaw, Math.atan2(o.hx - o.x, o.hz - o.z)) * Math.min(1, dt * 5); this.step(o, 1.6, dt); } else o.state = 'patrol';
@@ -156,7 +156,7 @@ export class Cordon {
       const v = this.caught ? 0 : this.visibility(o, P, G);
       if (v > 0) {
         o.susp = Math.min(100, o.susp + v * 140 * dt);
-        if (o.susp > 35 && !o.said) { o.said = true; sfx.ping(); G.say('civ', 'Police: ' + G.bag('cordon_spot', LINES.spot)); this.alertGuards(P.x, P.z, o.type === 'guard' ? 40 : 90); }
+        if (o.susp > 35 && !o.said) { o.said = true; sfx.ping(); G.say('civ', 'Police: ' + G.bag('cordon_spot', LINES.spot), false, o); this.alertGuards(P.x, P.z, o.type === 'guard' ? 40 : 90); }
       } else { o.susp = Math.max(0, o.susp - 12 * dt); if (o.susp < 10) o.said = false; }
       maxS = Math.max(maxS, o.susp);
       if (o.susp >= 100 && Math.hypot(P.x - o.x, P.z - o.z) < (o.type === 'guard' ? 30 : 60) && !this.caught) this.catchPlayer(G, o);

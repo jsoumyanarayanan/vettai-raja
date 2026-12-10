@@ -13,6 +13,9 @@ import { makeVehicle } from './models.js';
 import { Kit, TOOLS } from './kit.js';
 import { Cordon } from './cordon.js';
 import { inZoo } from './world.js';
+import { Nav } from './nav.js';
+import { makeRanger } from './ranger.js';
+import { t as tr } from './i18n.js';
 
 const DART_GEO = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 4), DART_MAT = new THREE.MeshBasicMaterial({ color: 0xff3366 });
 const BAIT_GEO = new THREE.DodecahedronGeometry(0.4, 0), BAIT_MAT = new THREE.MeshLambertMaterial({ color: 0xb03030 });
@@ -29,7 +32,7 @@ const TOD = {
   dawn: { sky: 0xf2b48a, fog: 0xe8b090, sun: 0.9, hemi: 0.75, sunCol: 0xffc48a, night: false, elev: 0.25 },
   noon: { sky: 0x9fd0f0, fog: 0xc9dce8, sun: 1.25, hemi: 0.9, sunCol: 0xfff3dd, night: false, elev: 1.2 },
   dusk: { sky: 0xe98a5a, fog: 0xc98a70, sun: 0.7, hemi: 0.6, sunCol: 0xff9a5a, night: false, elev: 0.2 },
-  night: { sky: 0x0b1428, fog: 0x0b1428, sun: 0.12, hemi: 0.22, sunCol: 0x8aa0ff, night: true, elev: 0.9 },
+  night: { sky: 0x13213f, fog: 0x13213f, sun: 0.32, hemi: 0.45, sunCol: 0x8aa0ff, night: true, elev: 0.9 },
 };
 
 export class Game {
@@ -40,6 +43,7 @@ export class Game {
     this.markers = makeMarkers(scene);
     this.rainFx = makeRain(scene, quality.low ? 900 : 1500);
     this.kit = new Kit(scene); this.bags = {};
+    this.input = input; this.nav = new Nav(scene); this.settings = { assist: true }; this.slowT = 0; this.wheelOpen = false;
     this.camYaw = Math.PI / 2; this.camPitch = 0.32; this.lookIdle = 0;
     this.tmpV = new THREE.Vector3();
   }
@@ -74,6 +78,8 @@ export class Game {
     if (M.oneNet) this.player.nets = 2;
     this.tiger = new Tiger(this.scene, M.tiger[0], M.tiger[1], { quality: this.quality, swim: M.swim, escape: M.escape, dose0: M.dose0, panic0: M.tutorial ? 0 : 25 });
     if (M.sprinter) this.tiger.sprintBoost = 1.15;
+    this.tiger.glow?.(this.env.night ? 0.35 : 0);
+    this.setupGhost();
     if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
     this.kit.reset(this);
     if (M.cordon) {
@@ -98,12 +104,18 @@ export class Game {
     this.train = null; this.trainT = M.train ? 20 : 60 + rnd() * 60;
     this.tipT = 4; this.fwdT = 15; this.chatT = 6; this.unseenT = 0;
     this.knownTiger = null; this.cutT = 0; this.firstTip = false;
+    this.goalAt = null; this.thermalOn = false; this.nav.hide(); this.slowT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
+    this.trail = [[Math.round(this.player.x), Math.round(this.player.z)]]; this.trailT = 0; // 1 Hz path for ghost challenges
+    Object.assign(this.stats, { usedPara: false, droneSeen: false, maxAlert: 0, thirstyCatch: false, collared: false });
+    this.introT = M.tutorial || this.skipIntro ? 0 : 3.4; this.introLen = this.introT;
+    if (this.introT) { this.hud.intro?.(M, this); sfx.roar(40); }
     this.reporterCD = 0; this.snapshot = null; this.flashT = 0; this.shakeT = 0; this.autoReloadT = 0; this.thunderT = 0; this.fireCD = 0;
     this.lights.torch.visible = this.env.night;
     this.hud.reset(M, this);
     this.hud.toast(M.tutorial ? 'Training: follow the steps' : M.brief, 5);
     setRain(this.env.rain);
-    this.say('boss', M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : this.bag('start'));
+    this.startLine = M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : this.bag('start');
+    if (!this.introT) this.say('boss', this.startLine);
     this.running = true; this.paused = false;
   }
 
@@ -144,6 +156,8 @@ export class Game {
     if (this.fpv) { this.scene.remove(this.fpv.mesh); this.fpv = null; }
     if (this.canopy && this.player) { this.player.mesh.remove(this.canopy); this.canopy = null; }
     if (this.cordon) { this.cordon.dispose(); this.cordon = null; }
+    if (this.ghostRig) { this.scene.remove(this.ghostRig); this.ghostRig = null; }
+    this.nav?.hide(); document.body.classList.remove('thermal');
     setEngine(false); setIntensity(0); setRain(0); this.rainFx.update(0, this.camera.position, 0);
   }
 
@@ -152,8 +166,10 @@ export class Game {
     const rainDim = 1 - this.env.rain * 0.35;
     scene.background = new THREE.Color(T.sky).multiplyScalar(this.env.rain ? 0.6 : 1);
     scene.fog.color.set(T.fog).multiplyScalar(this.env.rain ? 0.6 : 1);
-    scene.fog.near = 30; scene.fog.far = this.env.night ? 90 : this.env.rain ? 140 : 420;
+    scene.fog.near = 30; scene.fog.far = this.env.night ? 125 : this.env.rain ? 140 : 420;
     hemi.intensity = T.hemi * rainDim; sun.intensity = T.sun * rainDim; sun.color.set(T.sunCol);
+    if (T.night) { hemi.color.set(0x9db8ff); hemi.groundColor.set(0x2a3040); } else { hemi.color.set(0xdfefff); hemi.groundColor.set(0x6b5a3a); }
+    this.tiger?.glow?.(T.night ? 0.35 : 0);
     this.sunOffset = new THREE.Vector3(Math.cos(T.elev) * 60, Math.sin(T.elev) * 80 + 20, 40);
     this.lights.torch.visible = T.night;
     world.streetBulbs.material.color.set(T.night ? 0xffd98a : 0x555555);
@@ -163,11 +179,15 @@ export class Game {
 
   // ---------- Helpers used by actors ----------
   // Lines never repeat within ~4 minutes; random picks cycle through a shuffled bag so nothing comes twice in a row.
-  say(who, text, force = false) {
+  // pos (optional): a world position; nearby speakers get a comic bubble over their head instead of a phone pop-up.
+  say(who, text, force = false, pos = null) {
     if (!text) return;
     const now = this.time || 0, last = this.saidAt.get(text);
     if (last !== undefined && (!force || now - last < 30)) return; // ambient lines never repeat in a run; gameplay calls may, 30 s apart
-    this.saidAt.set(text, now); this.hud.popup(who, text); if (who !== 'raja') sfx.ping();
+    this.saidAt.set(text, now);
+    const P = this.player;
+    if (pos && P && Math.hypot(pos.x - P.x, pos.z - P.z) < 70 && this.hud.bubble(who, text, pos, this.camera)) { sfx.voice(who === 'raja' ? 0.55 : who === 'civ' ? 1.25 : 1, 5); return; }
+    this.hud.popup(who, text); if (who !== 'raja') sfx.ping();
   }
   bag(cat, list = DIALOGUE[cat]) {
     let b = this.bags[cat];
@@ -204,7 +224,13 @@ export class Game {
     const G = this, P = this.player, T = this.tiger;
     this.time += dt;
     if (!this.over && consume('pause')) { this.hud.pause(true); this.paused = true; return; }
-    if (this.over) { this.updateCutscene(dt); return; }
+    if (this.over) { this.pip = false; this.updateCutscene(dt); return; }
+    if (this.introT > 0) { // skippable opening swoop: clock frozen, Raja on show
+      this.introT -= dt; this.tiger.anim(dt, this); this.updateCamera(dt);
+      if (consume('skip') || consume('fire') || consume('act')) this.introT = 0;
+      if (this.introT <= 0) { this.introT = 0; this.hud.intro?.(null); this.say('boss', this.startLine); }
+      return;
+    }
     this.timeLeft -= dt;
     if (this.timeLeft <= 0) return this.fail('Time up! Ranger Murugesan has taken over. Nee poi tea kudi.');
 
@@ -219,6 +245,7 @@ export class Game {
     this.vehicles = this.traffic.list;
     this.civs = this.crowd;
 
+    if (consume('tools')) this.setWheel(!this.wheelOpen);
     if (this.fpv) this.updateFpv(dt); else this.handleActions();
     this.updatePara(dt);
     P.update(dt, G);
@@ -230,7 +257,11 @@ export class Game {
     this.crowd.update(dt, G);
     this.separateFromVehicles();
     this.kit.update(dt, G);
-    if (this.cordon) { this.cordon.update(dt, G); this.updateCordonObjective(); }
+    if (this.cordon) { this.cordon.update(dt, G); this.updateCordonObjective(); this.stats.maxAlert = Math.max(this.stats.maxAlert, this.cordon.alert); }
+    if ((this.trailT += dt) >= 1) { this.trailT -= 1; if (this.trail.length < 1800) this.trail.push([Math.round(P.x), Math.round(P.z)]); }
+    this.nav.update(dt, P, this.fpv ? null : this.navTarget());
+    if (T.state === 'charge' && Math.hypot(T.x - P.x, T.z - P.z) < 30) { this.shakeT = Math.max(this.shakeT, 0.12); this.shakeAmt = 0.22; }
+    if (this.ghostRig) this.updateGhost(dt);
     this.updateDarts(dt);
     this.updatePanic(dt);
     this.updateReporter(dt);
@@ -247,7 +278,12 @@ export class Game {
     if (visible) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'seen' }; this.unseenT = 0; if (!T.spotted) { T.spotted = true; this.say('boss', `${this.tigerName}-a paathutta! Dart ready pannu!`); } }
     else this.unseenT += dt;
     if (P.droneT > 0) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
+    // Raja-cam: a live corner feed whenever we can see or track him but he is not right next to us.
+    this.pip = !!this.pipCam && td > 15 && td < 400 && T.state !== 'captured' && (visible || T.collared || P.thermalT > 0 || P.droneT > 0 || !!this.fpv?.seen);
+    if (this.pip) { const a = this.time * 0.25 + T.yaw + 2.4; this.pipCam.position.set(T.x + Math.sin(a) * 7, 2.6, T.z + Math.cos(a) * 7); this.pipCam.lookAt(T.x, 0.9, T.z); }
     this.stats.place = placeName(T.x, T.z);
+    const th = P.thermalT > 0;
+    if (th !== !!this.thermalOn) { this.thermalOn = th; document.body.classList.toggle('thermal', th); T.glow(th ? 2.2 : this.env.night ? 0.35 : 0, th ? 0xffffff : 0xff9a4a); }
     setIntensity(T.state === 'flee' || T.state === 'charge' ? 0.9 : td < 60 ? 0.5 : this.stars >= 2 ? 0.35 : 0.1);
 
     // Engine audio.
@@ -266,7 +302,7 @@ export class Game {
     if (consume('enter')) {
       if (P.vehicle) { P.exit(); setEngine(false); }
       else if (nearV) {
-        if (nearV === this.reporter?.van) { this.say('reporter', 'Sir! En van-a illa! Byte mattum kudunga!'); }
+        if (nearV === this.reporter?.van) { this.say('reporter', 'Sir! En van-a illa! Byte mattum kudunga!', false, nearV); }
         else {
           if (nearV.ai === 'traffic') this.say(nearV.kind === 'auto' ? 'auto' : 'civ', DIALOGUE.hijack[nearV.kind]);
           else if (nearV.kind === 'jeep') this.hint(DIALOGUE.hijack.jeep);
@@ -290,7 +326,7 @@ export class Game {
     if (consume('map')) this.hud.toggleBigMap();
     if (consume('call')) this.kit.callVehicle(this);
     if (consume('sneak')) { P.sneak = !P.sneak; this.hint(P.sneak ? '🤫 Sneaking: slow, quiet, hard to see' : '🏃 Normal pace'); }
-    for (const id of Object.keys(TOOLS)) if (consume('tool:' + id)) this.kit.use(id, this);
+    for (const id of Object.keys(TOOLS)) if (consume('tool:' + id)) { this.kit.use(id, this); this.setWheel(false); }
   }
   action() {
     const P = this.player, T = this.tiger, d = Math.hypot(T.x - P.x, T.z - P.z);
@@ -321,7 +357,7 @@ export class Game {
   startPara() {
     const P = this.player;
     if (P.vehicle) P.exit();
-    P.para = { alt: 0, lift: 2.5, yaw: P.yaw }; sfx.drone();
+    P.para = { alt: 0, lift: 2.5, yaw: P.yaw }; sfx.drone(); this.stats.usedPara = true;
     this.say('boss', '🚁 Heli lift! 90 metre-la vidaporaanga. Stick-la steer pannu, mella iranguu.');
   }
   updatePara(dt) {
@@ -371,7 +407,7 @@ export class Game {
     f.mesh.position.set(f.x, f.alt + Math.sin(this.time * 3) * 0.2, f.z); f.mesh.rotation.y = f.yaw; f.mesh.children.slice(1).forEach(r => r.rotation.y += 0.9);
     // Camera eye: zoom lens in the day, thermal at night sees through canopy.
     const td = Math.hypot(T.x - f.x, T.z - f.z), canSee = td < 45 && (this.env.night || world.coverAt(T.x, T.z) < 0.6);
-    if (canSee) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' }; if (!f.seen) { f.seen = true; sfx.ping(); this.say('boss', '🚁 Un drone camera-la Raja theriyuraan! Map-la mark pannitten.'); } }
+    if (canSee) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' }; if (!f.seen) { f.seen = true; this.stats.droneSeen = true; sfx.ping(); this.say('boss', '🚁 Un drone camera-la Raja theriyuraan! Map-la mark pannitten.'); } }
     if (td < 12 && f.alt < 14) T.panic = Math.min(100, T.panic + dt * 10);   // a low drone spooks him
     if (consume('fire')) {
       if (P.baits > 0) { P.baits--; this.placeBait(f.x, f.z); this.hint('🍖 Bait dropped from the drone.'); } else this.hint('No bait left.');
@@ -431,13 +467,14 @@ export class Game {
         this.say('reporter', 'BREAKING: Officer darts uncle! Uncle: "Nalla thookam vandhuchu."');
         if (this.M.maxCivHits && this.stats.civHits >= this.M.maxCivHits) this.fail('Too many civilians got sleepy darts. Operation suspended!');
       } else if (hitTiger && tracker) {
-        T.collared = true; sfx.success(); this.hud.hitMarker();
+        T.collared = true; this.stats.collared = true; sfx.success(); this.hud.hitMarker();
         this.say('boss', '📡 Collar dart hit! Raja ippo map-la live-aa theriyuvaan. Super, Vetri!');
       } else if (hitTiger) {
         const d = T.dart(dist, this.env, this);
         if (d === 0) { this.hint('💦 Water-la dart vela seyyadhu! Bait vechu karaikku kootitu vaa.'); sfx.miss(); return; }
         this.stats.hits++; sfx.hit(); this.hud.hitMarker();
         if (T.dose < 1) this.hint(`Hit! Dose ${Math.round(T.dose * 100)}%`);
+        else { this.slowT = 1.2; this.hud.slowmo?.(); }
       } else { sfx.miss(); if (inCone && dist <= 25) this.hint('Miss! Nearer-aa po, or wait till he slows.'); else if (dist > 25 && dist < 50) this.hint('Too far! Dart range 25 m.'); }
     });
     return true;
@@ -521,7 +558,7 @@ export class Game {
   updateReporter(dt) {
     const R = this.reporter; if (!R) return;
     const d = Math.hypot(R.van.x - this.player.x, R.van.z - this.player.z);
-    R.lineT -= dt; if (d < 30 && R.lineT < 0) { R.lineT = 9 + Math.random() * 6; this.say('reporter', this.bag('reporter')); }
+    R.lineT -= dt; if (d < 30 && R.lineT < 0) { R.lineT = 9 + Math.random() * 6; this.say('reporter', this.bag('reporter'), false, R.guy.position); }
     R.farT = d > 80 ? R.farT + dt : 0;
     const offroad = this.player.vehicle && !onRoad(this.player.x, this.player.z);
     if (R.farT > 8 || (offroad && d > 50 && this.stars < 2)) {
@@ -626,7 +663,7 @@ export class Game {
     if (this.chatT < 0) {
       this.chatT = 22 + Math.random() * 15;
       const tk = at('teakadai'), P = this.player;
-      if (Math.hypot(P.x - tk[0], P.z - tk[1]) < 40) this.say('tea', this.bag('tea'));
+      if (Math.hypot(P.x - tk[0], P.z - tk[1]) < 40) this.say('tea', this.bag('tea'), false, { x: tk[0], z: tk[1] });
       else if (P.vehicle?.kind === 'auto') this.say('auto', this.bag('auto'));
       else if (this.unseenT > 40 && !this.cordon) this.say('boss', this.bag('hint'));
     }
@@ -654,7 +691,7 @@ export class Game {
     ];
     const cur = steps[s]; if (!cur) return;
     this.hud.objective(cur.text);
-    this.markers.goal(cur.at);
+    this.markers.goal(cur.at); this.goalAt = cur.at;
     if (cur.at && Math.hypot(P.x - cur.at[0], P.z - cur.at[1]) < cur.r) { this.tutStep++; sfx.ping(); if (this.tutStep === 3) { T.setState('hide'); T.target = { hideFor: 1e9 }; } }
     if (s === 3 && T.state === 'drowsy') { this.tutStep = 4; }
     if (s === 4 && T.state !== 'drowsy' && T.state !== 'captured') { this.tutStep = 3; T.dose = 0.68; T.lastHit = 1e9; }
@@ -663,8 +700,9 @@ export class Game {
   // ---------- Capture / end ----------
   capture() {
     const T = this.tiger;
+    this.stats.thirstyCatch = T.drinkT > 0 || T.need === 'water';
     T.setState('captured'); this.over = true; this.win = true; this.cutT = 0; sfx.success();
-    this.say('raja', this.bag('raja'));
+    this.say('raja', this.bag('raja'), false, { x: T.x, z: T.z, y: 2.2 });
     // Cage drops around him.
     const cage = new THREE.Group();
     const barM = new THREE.MeshLambertMaterial({ color: 0x333333 });
@@ -684,8 +722,9 @@ export class Game {
     if (this.cage) this.cage.position.y = Math.max(0, 8 - Math.max(0, this.cutT - 0.45) * 12);
     T.anim(dt, this); this.markers.update(this, false);
     const a = this.cutT * 0.6 + T.yaw, cx = this.win ? T.x : P.x, cz = this.win ? T.z : P.z, r = this.cutT < 0.5 ? 6.5 : 9;
-    this.camera.position.set(cx + Math.sin(a) * r, this.cutT < 0.5 ? 2.8 : 4.5, cz + Math.cos(a) * r);
-    this.camera.lookAt(cx, 1, cz);
+    if (this.win && this.cutT > 0.6 && this.cutT < 1.5) { // drone cutaway: straight down on the cage
+      const k = (this.cutT - 0.6) / 0.9; this.camera.position.set(cx + 3 - k * 2, 9 + k * 9, cz + 3 - k * 2); this.camera.lookAt(cx, 0, cz);
+    } else { this.camera.position.set(cx + Math.sin(a) * r, this.cutT < 0.5 ? 2.8 : 4.5, cz + Math.cos(a) * r); this.camera.lookAt(cx, 1, cz); }
     this.traffic.update(dt, this); this.crowd.update(dt, this);
     if (this.win ? this.cutT > 0.4 && !this.snapshot : false) {
       this.renderer.render(this.scene, this.camera);
@@ -706,7 +745,55 @@ export class Game {
     if (S.knockdowns === 0) score += 1500;
     score = Math.max(0, Math.round(score));
     const grade = score >= 10000 ? 'S' : score >= 8000 ? 'A' : score >= 5500 ? 'B' : 'C';
-    return { win: true, score, grade, time: used, darts: S.darts, hits: S.hits, peakStars: Math.min(5, Math.floor(this.peakPanic / 20)), damage: S.damage, knockdowns: S.knockdowns, perfect, place: S.place, usedBus: S.usedBus, usedAuto: S.usedAuto, rain: this.env.rain > 0.3, night: this.env.night, swim: !!this.M.swim };
+    return { win: true, score, grade, time: used, darts: S.darts, hits: S.hits, peakStars: Math.min(5, Math.floor(this.peakPanic / 20)), damage: S.damage, knockdowns: S.knockdowns, perfect, place: S.place, usedBus: S.usedBus, usedAuto: S.usedAuto, rain: this.env.rain > 0.3, night: this.env.night, swim: !!this.M.swim, usedPara: S.usedPara, droneSeen: S.droneSeen, cordon: !!this.M.cordon, maxAlert: S.maxAlert, thirstyCatch: S.thirstyCatch, collared: S.collared, vehicles: S.vehiclesUsed.size, trail: this.trail };
+  }
+
+  // ---------- Guidance, wheel, intro, ghost ----------
+  // What the blue route points at: the current objective, else Raja's freshest trace, else the nearest supply crate.
+  navTarget() {
+    const P = this.player, T = this.tiger, K = this.knownTiger;
+    if (this.goalAt) return { x: this.goalAt[0], z: this.goalAt[1], label: tr('nav.goal') };
+    if (this.cordon && !this.cordon.inside) return null; // no route through a police line: that part is yours
+    if (K && this.time - K.t < 45) {
+      if (Math.hypot(T.x - P.x, T.z - P.z) < 18 && (K.kind === 'seen' || K.kind === 'drone')) return null; // he is right there
+      const lab = K.kind === 'seen' ? 'nav.seen' : K.kind === 'drone' ? (T.collared ? 'nav.collar' : 'nav.live') : K.kind === 'roar' ? 'nav.roar' : K.kind === 'tip' ? 'nav.tip' : 'nav.seen';
+      return { x: K.x, z: K.z, label: tr(lab) };
+    }
+    let best = null, bd = 260;
+    for (const c of this.kit.crates) { if (c.respawn > 0) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
+    return best ? { x: best.x, z: best.z, label: tr('nav.crate') } : null;
+  }
+  setWheel(on) { this.wheelOpen = on; this.hud.wheel?.(on); }
+  // Real-time multiplier: the tool wheel slows the world (GTA-style), a full-dose dart gets a short slow-mo.
+  timeScale(realDt) {
+    if (this.slowT > 0) { this.slowT -= realDt; return 0.3; }
+    return this.wheelOpen && !this.over ? 0.25 : 1;
+  }
+  updateIntro() {
+    const T = this.tiger, P = this.player, k = 1 - this.introT / this.introLen;
+    const e = k < 0.45 ? 0 : (k - 0.45) / 0.55, s = e * e * (3 - 2 * e);
+    const a = k * 1.6 + T.yaw, ox = T.x + Math.sin(a) * 11, oz = T.z + Math.cos(a) * 11; // orbit Raja first
+    const ex = P.x - Math.sin(this.camYaw) * 6.5, ez = P.z - Math.cos(this.camYaw) * 6.5; // then swoop to the chase view
+    const hy = 4 + Math.sin(s * Math.PI) * 45;
+    this.camera.position.set(ox + (ex - ox) * s, hy * (1 - s) + 3.3 * s, oz + (ez - oz) * s);
+    const lx = T.x + (P.x + Math.sin(this.camYaw) * 4 - T.x) * s, lz = T.z + (P.z + Math.cos(this.camYaw) * 4 - T.z) * s;
+    this.camera.lookAt(lx, 1.2 + 0.3 * s, lz);
+  }
+  // A translucent rival ranger replaying the challenger's route (decoded from the challenge link).
+  setupGhost() {
+    if (this.ghostRig) { this.scene.remove(this.ghostRig); this.ghostRig = null; }
+    const gp = this.ghost?.path; if (!gp || gp.pts.length < 2) return;
+    const rig = makeRanger();
+    rig.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.38; o.material.depthWrite = false; if (o.material.color) o.material.color.lerp(new THREE.Color(0x66ccff), 0.6); } o.castShadow = false; });
+    this.scene.add(rig); this.ghostRig = rig; this.ghostPos = { x: gp.pts[0][0], z: gp.pts[0][1] };
+  }
+  updateGhost(dt) {
+    const gp = this.ghost.path, f = (this.M.timer - this.timeLeft) / gp.step, i = Math.min(gp.pts.length - 2, Math.floor(f)), k = Math.min(1, f - i);
+    const a = gp.pts[i], b = gp.pts[i + 1], x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k;
+    const sp = Math.hypot(x - this.ghostPos.x, z - this.ghostPos.z) / Math.max(dt, 1e-3);
+    if (sp > 0.2) this.ghostRig.rotation.y = Math.atan2(x - this.ghostPos.x, z - this.ghostPos.z);
+    this.ghostPos = { x, z }; this.ghostRig.position.set(x, 0, z); this.ghostRig.visible = f < gp.pts.length;
+    this.ghostRig.userData.animate(dt, Math.min(9, sp), false, false);
   }
 
   // ---------- Camera ----------
@@ -724,9 +811,13 @@ export class Game {
       this.camera.lookAt(x + Math.sin(this.camYaw) * (f ? 14 : 6), f ? 0 : y - 4, z + Math.cos(this.camYaw) * (f ? 14 : 6));
       return;
     }
-    const followYaw = v ? (v.speed < -0.5 ? v.yaw + Math.PI : v.yaw) : P.yaw;
-    const moving = v ? Math.abs(v.speed) > 1 : P.speed > 1;
-    if (this.lookIdle > (v ? 0.6 : 1.2) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : 1.4));
+    // Maps-style follow: the camera swings in behind you only while you push mostly forward, so strafing
+    // and turning never drag the view around; in vehicles it follows like a driving camera.
+    const followYaw = v ? (v.speed < -0.5 ? v.yaw + Math.PI : v.yaw) : (P.moveYaw ?? P.yaw);
+    const fwd = input.move.y > 0.5 && Math.abs(input.move.x) < 0.5;
+    const moving = v ? Math.abs(v.speed) > 1 : P.speed > 1.5 && fwd;
+    if (this.introT > 0) return this.updateIntro(dt);
+    if (this.lookIdle > (v ? 0.6 : 0.8) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : 1.1 + Math.min(1.2, P.speed * 0.12)));
     const dist = v ? (v.kind.includes('bus') ? 18 : v.kind === 'bike' ? 7 : 10) : 6.5;
     const h = v ? (v.kind.includes('bus') ? 8 : 4.5) : 3.3;
     const tx = P.x - Math.sin(this.camYaw) * dist, tz = P.z - Math.cos(this.camYaw) * dist;

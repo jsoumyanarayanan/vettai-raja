@@ -4,6 +4,8 @@ import { world } from './world.js';
 import { input } from './input.js';
 import { fmtTime } from './util.js';
 import { suspendAudio, resumeAudio } from './audio.js';
+import { t } from './i18n.js';
+import * as THREE from 'three';
 
 const $ = s => document.querySelector(s);
 const WHO = {
@@ -15,7 +17,7 @@ const WHO = {
   civ: { name: 'Public', icon: '🗣️', cls: 'wa' },
   raja: { name: 'Kutti Raja (thoughts)', icon: '🐯', cls: 'raja' },
 };
-const STATE_ICON = { roam: '🐾 roaming', stalk: '👀 stalking you', hide: '🌿 hiding', flee: '💨 running', charge: '⚠️ CHARGE!', drowsy: '😴 drowsy: NET NOW', captured: '✅ captured' };
+const pv = new THREE.Vector3();
 
 export class HUD {
   constructor() {
@@ -23,18 +25,54 @@ export class HUD {
     this.big = $('#bigmap'); this.bctx = this.big.getContext('2d');
     this.queue = []; this.popT = 0; this.toastT = 0; this.tick = 0; this.lastStars = -1;
     // Desktop: on-screen buttons are clickable too.
-    document.querySelectorAll('#controls [data-act], #bigmapWrap').forEach(b => b.addEventListener('click', e => { if (!input.isTouch) { input.pressed.add(b.dataset.act); e.stopPropagation(); } }));
+    document.querySelectorAll('#controls [data-act], #bigmapWrap, #intro').forEach(b => b.addEventListener('click', e => { if (!input.isTouch) { input.pressed.add(b.dataset.act); e.stopPropagation(); } }));
     document.body.classList.toggle('touch', input.isTouch);
+    // Radial tool wheel: lay the 10 tool buttons on a circle.
+    const tools = [...document.querySelectorAll('#toolbar .tool')];
+    tools.forEach((b, i) => { const a = i / tools.length * Math.PI * 2 - Math.PI / 2; b.style.left = `calc(${Math.cos(a) * 118}px - 28px)`; b.style.top = `calc(${Math.sin(a) * 118}px - 28px)`; });
+    this.bubbles = [];
   }
+  wheel(on) { $('#toolbar').classList.toggle('open', on); $('#wheelBack').classList.toggle('hidden', !on); $('#btnTools').classList.toggle('on', on); }
+  intro(M, G) {
+    const el = $('#intro'); if (!M) { el.classList.add('hidden'); return; }
+    $('#introTop').textContent = M.id === 'HUNT' ? t('intro.top', { n: M.title.replace(/\D+/g, '') }) : M.title;
+    $('#introMain').textContent = t('intro.main', { name: G.tigerName.toUpperCase() });
+    $('#introSub').textContent = t('intro.sub'); $('#introSkip').textContent = t('intro.skip');
+    el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  }
+  slowmo() { const s = $('#slowmo'); s.textContent = t('slowmo'); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); navigator.vibrate?.([30, 30, 90]); }
+  // Comic speech bubble pinned over a world position; returns false when it would be off-screen (caller falls back to a pop-up).
+  bubble(who, text, pos, camera) {
+    camera.updateMatrixWorld(); pv.set(pos.x, (pos.y ?? 2.3) + 0.4, pos.z).project(camera);
+    if (pv.z > 1 || Math.abs(pv.x) > 0.95 || Math.abs(pv.y) > 0.95) return false;
+    const el = document.createElement('div'); el.className = 'bubble ' + who; el.textContent = text.replace(/\bKutti Raja\b/g, this.G?.tigerName || 'Kutti Raja');
+    $('#bubbles').appendChild(el);
+    if (this.bubbles.length > 2) this.bubbles.shift().el.remove();
+    this.bubbles.push({ el, pos: { x: pos.x, y: pos.y ?? 2.3, z: pos.z }, live: pos, ttl: 3.8 });
+    return true;
+  }
+  updateBubbles(G, dt) {
+    if (this.bubbles.length) G.camera.updateMatrixWorld();
+    for (const b of [...this.bubbles]) {
+      b.ttl -= dt; if (b.live?.x !== undefined) { b.pos.x = b.live.x; b.pos.z = b.live.z; }
+      pv.set(b.pos.x, b.pos.y + 0.4, b.pos.z).project(G.camera);
+      const on = pv.z < 1 && Math.abs(pv.x) < 1.1 && Math.abs(pv.y) < 1.1;
+      b.el.style.display = on ? '' : 'none';
+      if (on) b.el.style.transform = `translate(${(pv.x + 1) / 2 * innerWidth}px, ${(1 - pv.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+      if (b.ttl <= 0) { b.el.remove(); this.bubbles.splice(this.bubbles.indexOf(b), 1); }
+    }
+  }
+  clearBubbles() { this.bubbles.forEach(b => b.el.remove()); this.bubbles = []; }
   reset(M, G) {
     this.G = G; this.queue = []; $('#popup').className = 'hidden'; $('#toast').className = 'hidden';
     $('#objective').textContent = ''; $('#ticker').classList.add('hidden'); this.lastStars = -1;
     $('#hud').classList.remove('hidden'); $('#controls').classList.remove('hidden');
     $('#missionName').textContent = M.title;
     $('#btnDrone').classList.toggle('off', !!M.noDrone);
-    this.toggleBigMap(false);
+    this.toggleBigMap(false); this.clearBubbles(); this.wheel(false); $('#navBanner').classList.add('hidden'); $('#pip').classList.add('hidden');
+    $('#panicLabel').dataset.i18n = 'hud.panic';
   }
-  hide() { $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); }
+  hide() { $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); this.clearBubbles(); $('#intro').classList.add('hidden'); $('#pip').classList.add('hidden'); }
   popup(who, text) {
     if (this.queue.length > 2) this.queue.shift();
     this.queue.push({ who, text: text.replace(/\bKutti Raja\b/g, this.G?.tigerName || 'Kutti Raja') });
@@ -74,16 +112,16 @@ export class HUD {
         if (stars >= 2) $('#tickerText').textContent = tickerLine(G);
         this.lastStars = stars;
       }
-      $('#panicLabel').textContent = G.fiveStarT > 0 ? `PANIC! ${Math.ceil(20 - G.fiveStarT)}s` : 'CITY PANIC';
+      $('#panicLabel').textContent = G.fiveStarT > 0 ? `PANIC! ${Math.ceil(20 - G.fiveStarT)}s` : t('hud.panic');
       $('#panicLabel').classList.toggle('alarm', G.fiveStarT > 0);
-      let ts = (visible || T.state === 'drowsy') ? STATE_ICON[T.state] : '❓ not in sight';
+      let ts = t((visible || T.state === 'drowsy') ? 'st.' + T.state : 'st.unseen');
       if (visible && T.state !== 'captured') ts += (T.injured ? ' · 🦵 limping' : '') + (T.drinkT > 0 ? ' · 💧 drinking' : T.thirst > 65 ? ' · thirsty' : '') + (T.hunger > 75 ? ' · hungry' : '');
       if (T.dose > 0 && T.dose < 1 && T.state !== 'drowsy') { const left = Math.ceil(10 - (G.time - T.lastHit)); ts += left > 0 ? ` · ⏱ next dart ${left}s` : ' · 📉 dose falling!'; }
       $('#tstate').textContent = ts;
       // Dart range cue: green = full dose (≤15 m), amber = half (15–25 m), grey = out of range.
       const fd = Math.hypot(T.x - P.x, T.z - P.z), fire = $('#btnFire');
       fire.className = 'btn ' + (fd <= 15 ? 'r1' : fd <= 25 ? 'r2' : 'r0');
-      fire.textContent = fd <= 15 ? 'DART' : fd <= 25 ? 'DART ½' : 'DART';
+      fire.textContent = t(fd > 15 && fd <= 25 ? 'hud.dartHalf' : 'hud.dart');
       if (G.ghost) { const g = $('#ghost'); g.classList.remove('hidden'); const used = G.M.timer - G.timeLeft; g.textContent = `vs ${G.ghost.by} ${fmtTime(G.ghost.t)}`; g.classList.toggle('behind', used > G.ghost.t); } else $('#ghost').classList.add('hidden');
       for (const [id, n] of Object.entries(P.kit)) { const b = document.querySelector(`[data-act="tool:${id}"] i`); if (b) b.textContent = n; }
       const C = G.cordon, st = $('#stealth');
@@ -95,18 +133,26 @@ export class HUD {
       $('#btnDrone').classList.toggle('cd', P.droneCD > 0);
       // Context buttons.
       const td = Math.hypot(T.x - P.x, T.z - P.z);
-      $('#btnAct').textContent = td < 8 && !P.vehicle ? 'NET' : 'BAIT';
+      $('#btnAct').textContent = t(td < 8 && !P.vehicle ? 'hud.net' : 'hud.bait');
       $('#btnAct').classList.toggle('hot', td < 8 && T.state === 'drowsy');
       $('#btnEnter').classList.toggle('hidden', !(P.vehicle || G.nearV));
-      $('#btnEnter').textContent = P.vehicle ? 'EXIT' : 'ENTER';
+      $('#btnEnter').textContent = t(P.vehicle ? 'hud.exit' : 'hud.enter');
       $('#btnHorn').classList.toggle('hidden', !P.vehicle);
       $('#vehInfo').textContent = P.vehicle ? `${P.vehicle.stats.name} · ${Math.round(Math.abs(P.vehicle.speed) * 3.6)} km/h · ${Math.max(0, Math.round(P.vehicle.hp / P.vehicle.stats.hp * 100))}%` : (G.nearV ? `Press ${input.isTouch ? 'ENTER' : 'E'}: borrow ${G.nearV.stats.name}` : '');
       if (G.fpv) $('#vehInfo').textContent = `🚁 Recon drone · battery ${Math.ceil(G.fpv.bat)} s · DART drops bait · ENTER returns`;
       else if (P.para) $('#vehInfo').textContent = `🪂 ${Math.round(P.para.alt)} m · steer with the stick, pull back to float`;
       $('#place').textContent = '📍 ' + (G.stats.placeHere = placeShort(P.x, P.z));
+      // Maps-style turn banner.
+      const nb = G.nav.banner(G.camYaw), el = $('#navBanner');
+      el.classList.toggle('hidden', !nb);
+      if (nb) { $('#navArrow').textContent = nb.arrow; $('#navDist').textContent = nb.dist >= 1000 ? (nb.dist / 1000).toFixed(1) + ' km' : nb.dist + ' m'; $('#navLabel').textContent = nb.label; }
+      // Raja-cam frame (the view itself is rendered by main.js).
+      $('#pip').classList.toggle('hidden', !G.pip);
+      if (G.pip) $('#pipTxt').textContent = `● ${t('pip')} · ${Math.round(td)} m`;
     }
     $('#dose').style.width = Math.round(T.dose * 100) + '%';
     $('#dosebar').classList.toggle('full', T.dose >= 1);
+    this.updateBubbles(G, dt);
     if (this.tick % 2 === 0) this.drawMinimap(G);
     if (!$('#bigmapWrap').classList.contains('hidden') && this.tick % 10 === 0) this.drawBig();
   }
@@ -117,10 +163,16 @@ export class HUD {
     const view = 320; // metres across
     c.save(); c.clearRect(0, 0, W, W);
     c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 2, 0, 7); c.clip();
-    const sx = (P.x + MAP.half - view / 2) * scale, sz = (P.z + MAP.half - view / 2) * scale;
+    // Heading-up (like Maps navigation): rotate so the camera's forward points to the top.
+    const rot = Math.PI + G.camYaw;
     c.fillStyle = '#6b7b45'; c.fillRect(0, 0, W, W);
-    c.drawImage(base, sx, sz, view * scale, view * scale, 0, 0, W, W);
+    c.translate(W / 2, W / 2); c.rotate(rot); c.translate(-W / 2, -W / 2);
+    const v2 = view * 1.5, sx = (P.x + MAP.half - v2 / 2) * scale, sz = (P.z + MAP.half - v2 / 2) * scale;
+    c.drawImage(base, sx, sz, v2 * scale, v2 * scale, -W / 4, -W / 4, W * 1.5, W * 1.5);
     const toMM = (x, z) => [(x - P.x) / view * W + W / 2, (z - P.z) / view * W + W / 2];
+    const path = G.nav.minimapPath();
+    if (path) { c.lineCap = c.lineJoin = 'round'; for (const [w, col] of [[7, 'rgba(255,255,255,.9)'], [4, '#1a73e8']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); path.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke(); } }
+    if (G.ghostRig) { const [gx, gy] = toMM(G.ghostPos.x, G.ghostPos.z); c.fillStyle = '#66ccff'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.arc(gx, gy, 4.5, 0, 7); c.fill(); c.stroke(); }
     this.drawMarks(c, G, toMM, W / view, true);
     // Player arrow.
     c.translate(W / 2, W / 2); c.rotate(-(P.vehicle ? P.vehicle.yaw : P.yaw) + Math.PI);
@@ -128,7 +180,10 @@ export class HUD {
     c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath(); c.fill(); c.stroke();
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 3; c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 2, 0, 7); c.stroke();
-    c.fillStyle = '#fff'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.fillText('N', W / 2, 14);
+    // North marker rides the rim.
+    const nAng = Math.atan2(-Math.cos(rot), Math.sin(rot)), r0 = W / 2 - 12; // map north (0,-1) after rotation
+    c.fillStyle = '#fff'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('N', W / 2 + Math.cos(nAng) * r0, W / 2 + Math.sin(nAng) * r0); c.textBaseline = 'alphabetic';
   }
   drawMarks(c, G, toMM, pxPerM, edge = false) {
     const T = G.tiger, K = G.knownTiger, now = G.time;

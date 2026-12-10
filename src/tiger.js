@@ -10,6 +10,10 @@ const SPEED = { walk: 3, trot: 7, sprint: 16, swim: 2, drowsy: 1.5 };
 const tmp = { x: 0, z: 0, hit: false };
 
 export class Tiger {
+  // Night/thermal readability: the fur texture itself glows (stripes stay visible).
+  glow(v, col = 0xff9a4a) {
+    this.mesh.traverse(o => { const m = o.material; if (!m?.emissive) return; if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } m.emissive.set(col); m.emissiveIntensity = v; });
+  }
   constructor(scene, x, z, opts = {}) {
     this.mesh = makeRealTiger(opts.quality); scene.add(this.mesh); this.roarAnim = 0; this.lookYaw = 0;
     this.x = x; this.z = z; this.yaw = Math.random() * 6.28; this.speed = 0;

@@ -27,7 +27,7 @@ function wrap(g, text, x, y, maxW, lh) {
   g.fillText(line, x, yy); return yy + lh;
 }
 
-export async function makeCard(r, { tigerName, modeLabel, url, headline }) {
+export async function makeCard(r, { tigerName, modeLabel, url, headline, badges = '' }) {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = '#f3ead6'; g.fillRect(0, 0, W, H);
@@ -73,6 +73,7 @@ export async function makeCard(r, { tigerName, modeLabel, url, headline }) {
   g.fillStyle = '#111'; g.fillRect(60, sy + 104, W - 120, 3);
   // Footer CTA.
   g.font = '900 42px system-ui'; g.fillText(`Can you beat ${fmtTime(r.time)}? 🐯`, W / 2, sy + 160);
+  if (badges) { g.font = '40px system-ui'; g.fillText(badges, W / 2, sy + 112); }
   g.font = 'bold 26px system-ui'; g.fillStyle = '#7a1d10'; g.fillText(url.replace(/^https?:\/\//, '').split('?')[0].slice(0, 60), W / 2, sy + 196);
   g.fillStyle = '#555'; g.font = '20px system-ui';
   g.fillText('A fictional game. Made-up characters, no tiger harmed.', W / 2, H - 46);

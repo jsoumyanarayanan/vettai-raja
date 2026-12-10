@@ -46,18 +46,28 @@ export class Player {
       const ramp = Math.min(1, this.runT / 2.2), e = ramp * ramp * (3 - 2 * ramp);
       const sprintRamp = Math.min(1, Math.max(0, (this.runT - 1.5) / 2));
       target = this.sneak ? 1.7 * mag : mag > 0.6 ? 1.8 + e * 3.7 + (sprint ? sprintRamp * 3.5 : 0) : 1.8 * Math.max(0.5, mag / 0.6);
-      // Camera-relative movement.
-      const camYaw = G.camYaw;
-      const want = camYaw + Math.atan2(-mv.x, mv.y); // camYaw = camera forward heading
-      if (Math.abs(angDiff(this.moveYaw ?? want, want)) > 2) this.runT *= 0.4; // a hard turn costs momentum
-      if (this.aimT <= 0) this.yaw += clamp(angDiff(this.yaw, want), -10 * dt, 10 * dt);
-      this.moveYaw = want;
-    }
+      // Camera-relative movement with a latched frame: while the stick is held, directions are measured
+      // from where the camera pointed when you started pushing (plus any deliberate look), so the camera
+      // easing behind Vetri can never feed back into the stick and spin him in circles.
+      if (this.refYaw === undefined) this.refYaw = G.camYaw;
+      this.refYaw += inp.look || 0;
+      let want = this.refYaw + Math.atan2(-mv.x, mv.y);
+      // Maps-style guidance: if you are roughly heading along the blue route, the route gently bends you round corners.
+      const rd = G.nav?.ahead(this.x, this.z);
+      if (rd !== null && rd !== undefined && G.settings?.assist !== false) { const off = angDiff(want, rd); if (Math.abs(off) < 0.55) want += off * 0.6; }
+      if (this.moveYaw === undefined) this.moveYaw = this.speed > 0.5 ? this.yaw : want;
+      if (Math.abs(angDiff(this.moveYaw, want)) > 2.2) this.runT *= 0.4; // a hard reversal costs momentum
+      // Smooth heading: turn rate falls as speed rises (tight when walking, car-like arcs at a sprint).
+      const rate = this.sneak ? 7 : 9 - Math.min(5, this.speed * 0.55);
+      const d = angDiff(this.moveYaw, want);
+      this.moveYaw += clamp(d * Math.min(1, dt * 10), -rate * dt, rate * dt);
+      if (this.aimT <= 0) this.yaw = this.moveYaw;
+    } else { this.refYaw = undefined; if (this.speed < 0.3) this.moveYaw = undefined; }
     if (this.aimT > 0) this.yaw += angDiff(this.yaw, this.aimYaw) * Math.min(1, dt * 18);
     if (mag <= 0.1 || this.knockT > 0) this.runT = 0;
     this.speed += clamp(target - this.speed, -12 * dt, 3.2 * dt); // gradual acceleration, quicker braking
     if (this.speed > 0.05) {
-      const my = mag > 0.1 ? this.moveYaw : this.yaw;
+      const my = this.moveYaw ?? this.yaw;
       const nx = this.x + Math.sin(my) * this.speed * dt, nz = this.z + Math.cos(my) * this.speed * dt;
       const c = collide(nx, nz, 0.45, tmp);
       if (!inLake(c.x, c.z, -1)) { this.x = c.x; this.z = c.z; }

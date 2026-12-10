@@ -12,11 +12,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="Kutti Raja Escape: daily puli rescue game">
 <meta property="og:description" content="Borrow autos, dodge Breaking Bala, keep panic low and get Kutti Raja home. Daily rescue, can you beat my time? (Game · fiction)">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@600;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐯</text></svg>">
 <style>
 :root { --o: #e8862a; --o2: #ff9d3c; --ink: #141414; --panel: rgba(15, 15, 18, 0.62); --safe-b: env(safe-area-inset-bottom, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-l: env(safe-area-inset-left, 0px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
 #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden { display: none !important; }
 button { font: inherit; cursor: pointer; }
@@ -89,10 +91,37 @@ button { font: inherit; cursor: pointer; }
 #stealth { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); background: var(--panel); padding: 4px 12px; border-radius: 10px; font-weight: 800; font-size: 13px; text-align: center; min-width: 170px; }
 #stealth .bar { margin-top: 3px; } #stealthBar { background: #ffcc00; } #stealth.seen #stealthBar { background: #ff3030; }
 #btnCall.cd { opacity: .5; } #btnCall span { font-size: 11px; }
-#toolbar { position: absolute; left: calc(150px + var(--safe-l)); top: 56px; display: flex; flex-wrap: wrap; gap: 5px; width: 250px; pointer-events: none; }
-#controls #toolbar .btn { position: relative; width: 44px; height: 40px; font-size: 18px; border-radius: 12px; }
+/* Radial tool wheel (opens from 🧰; world slows while open) */
+#btnTools { width: 48px; height: 48px; left: calc(150px + var(--safe-l)); top: 58px; font-size: 22px; }
+#btnTools.on { background: rgba(232,134,42,.9); }
+#wheelBack { position: fixed; inset: 0; background: radial-gradient(circle, rgba(0,0,0,.25) 0, rgba(0,0,0,.6) 60%); pointer-events: auto; }
+#toolbar { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; display: none; }
+#toolbar.open { display: block; animation: pop .15s ease-out; }
+#controls #toolbar .btn { position: absolute; width: 56px; height: 56px; font-size: 24px; border-radius: 50%; background: rgba(20,20,24,.85); }
 #toolbar .btn i { position: absolute; right: -4px; bottom: -4px; background: #ffd23f; color: #111; font: 800 11px system-ui; border-radius: 8px; padding: 1px 5px; font-style: normal; }
 body:not(.touch) #controls #toolbar .btn { transform: none; }
+#navBanner { position: absolute; left: calc(196px + var(--safe-l)); top: 10px; display: flex; align-items: center; gap: 8px; background: #137333; padding: 5px 12px 5px 8px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,.45); max-width: max(150px, min(300px, calc(50vw - 280px))); }
+#navArrow { font-size: 26px; line-height: 1; }
+#navDist { font-size: 18px; font-weight: 900; white-space: nowrap; }
+#navLabel { font-size: 11.5px; font-weight: 700; opacity: .9; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.bubble { position: absolute; left: 0; top: 0; max-width: 210px; background: #fff; color: #111; font-weight: 800; font-size: 13px; padding: 7px 11px; border-radius: 14px; border: 2.5px solid #111; box-shadow: 3px 3px 0 #111; animation: pop .2s ease-out; }
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -7px; border: 7px solid transparent; border-top-color: #111; border-bottom: 0; }
+.bubble.raja { background: #ffe2b8; } .bubble.reporter { background: #ffe9e9; } .bubble.tea { background: #eaffea; }
+#intro { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; pointer-events: auto; background: linear-gradient(transparent 50%, rgba(0,0,0,.7)); text-align: center; }
+#introTop { font-weight: 900; letter-spacing: .25em; font-size: 14px; color: var(--o2); animation: rise .5s ease-out both; }
+#introMain { font-weight: 900; font-size: clamp(30px, 7vw, 58px); line-height: 1; text-shadow: 0 4px 0 #000; animation: rise .5s .25s ease-out both; }
+#introSub { font-size: 15px; font-weight: 700; margin-top: 6px; animation: rise .5s .5s ease-out both; }
+#introSkip { position: absolute; right: 16px; bottom: 14px; font-size: 12px; opacity: .7; }
+#slowmo { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); font-size: clamp(34px, 8vw, 64px); font-weight: 900; color: #3cff6a; text-shadow: 0 4px 0 #000; opacity: 0; pointer-events: none; }
+#slowmo.show { animation: slam 1.3s ease-out; }
+#pip { position: absolute; left: calc(14px + var(--safe-l)); top: 150px; width: 106px; height: 106px; border: 3px solid var(--o); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+#pipTxt { position: absolute; left: 0; right: 0; bottom: -20px; font-size: 11px; font-weight: 900; color: #ff5050; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+body.thermal #c { filter: grayscale(1) brightness(.7) contrast(1.5); }
+body.thermal #hud::before { content: 'THERMAL'; position: fixed; inset: 0; box-shadow: inset 0 0 160px rgba(0,0,0,.85); color: #fff; font: 900 12px system-ui; letter-spacing: .3em; padding: 52% 0 0 46%; opacity: .7; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
+.badge { background: #24242a; border: 1px solid #333; border-radius: 12px; padding: 10px; text-align: center; font-size: 12px; }
+.badge b { display: block; font-size: 26px; } .badge.locked { opacity: .35; filter: grayscale(1); } .badge.new { border-color: #ffcc00; box-shadow: 0 0 0 2px #ffcc00; }
 #stick { position: absolute; width: 140px; height: 140px; left: 30px; bottom: calc(40px + var(--safe-b)); border-radius: 50%; border: 3px solid rgba(255,255,255,.35); background: rgba(0,0,0,.2); opacity: .55; }
 #stick.on { opacity: 1; }
 #knob { position: absolute; left: 40px; top: 40px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.55); }
@@ -127,6 +156,9 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
 @keyframes slide { from { transform: translateX(110%); } }
 @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes pulse { 50% { transform: scale(1.1); } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+@keyframes slam { 0% { opacity: 0; transform: translateX(-50%) scale(2); } 15% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } #tickerText { padding-left: 0; } }
 </style>
 </head>
@@ -141,11 +173,15 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <div id="ticker" class="hidden"><b>PULI TV LIVE</b><span id="tickerText"></span></div>
     <div id="objective"></div>
     <div id="stealth" class="hidden"><span id="stealthTxt"></span><div class="bar"><i id="stealthBar"></i></div></div>
+    <div id="navBanner" class="hidden" aria-live="polite"><span id="navArrow"></span><div><div id="navDist"></div><div id="navLabel"></div></div></div>
+    <div id="pip" class="hidden"><div id="pipTxt"></div></div>
+    <div id="bubbles"></div>
+    <div id="slowmo"></div>
     <div id="toast" class="hidden" aria-live="polite"></div>
     <div id="popup" class="hidden" aria-live="polite"></div>
     <div id="vehInfo"></div>
     <div id="dosebar"><div id="tstate"></div><div id="doseTrack"><div id="dose"></div></div></div>
-    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
+    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look · follow the blue route<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · X tool wheel · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
     <div id="roar"></div><div id="hurt"></div><div id="hitm"></div>
   </div>
   <div id="controls" class="hidden">
@@ -160,6 +196,8 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <button class="btn" id="btnMap" data-act="map" aria-label="Map">🗺️</button>
     <button class="btn" id="btnCall" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
     <button class="btn hidden" id="btnSneak" data-act="sneak" aria-label="Sneak">🤫</button>
+    <button class="btn" id="btnTools" data-act="tools" aria-label="Tool wheel">🧰</button>
+    <div id="wheelBack" class="hidden" data-act="tools"></div>
     <div id="toolbar">
       <button class="btn tool" data-act="tool:camtrap" aria-label="Camera trap">📷<i></i></button>
       <button class="btn tool" data-act="tool:cage" aria-label="Cage trap">🪤<i></i></button>
@@ -173,6 +211,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
       <button class="btn tool" data-act="tool:smoke" aria-label="Smoke grenade">💨<i></i></button>
     </div>
   </div>
+  <div id="intro" class="hidden" data-act="skip"><div id="introTop"></div><div id="introMain"></div><div id="introSub"></div><div id="introSkip"></div></div>
   <div id="bigmapWrap" class="hidden" data-act="map"><canvas id="bigmap" width="640" height="640"></canvas></div>
 </div>
 
@@ -183,27 +222,35 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <h1>KUTTI RAJA<br><span>ESCAPE</span></h1>
     <div class="ta">வண்டலூர் புலி மீட்பு · Vandalur Puli Rescue</div>
     <div id="challenge" class="hidden"></div>
-    <button class="big" id="btnHunt">🐯 Daily Puli Rescue<small id="huntSub"></small></button>
-    <button class="big alt" id="btnMissions">📋 Missions<small id="missionSub">Story mode · 7 missions</small></button>
+    <button class="big" id="btnHunt" style="font-size:26px;padding:18px"><span data-i18n="menu.play">▶ PLAY</span><small id="huntSub"></small></button>
+    <button class="big alt" id="btnMissions"><span data-i18n="menu.missions">📋 Missions</span><small id="missionSub">Story mode · 7 missions</small></button>
     <div class="row">
-      <button class="big alt" id="btnName">✏️ Names</button>
-      <button class="big alt" id="btnSound">🔊 Sound</button>
+      <button class="big alt" id="btnBadges">🏅</button>
+      <button class="big alt" id="btnName" data-i18n="menu.names">✏️ Names</button>
+      <button class="big alt" id="btnLang" lang="ta">தமிழ்</button>
     </div>
-    <div class="disc">Pure fiction. Kutti Raja is a cartoon, not any real tiger, and nobody is ever harmed. Real wildlife emergency? Stay indoors, keep away and call 112.</div>
+    <div class="row">
+      <button class="big alt" id="btnSound">🔊 Sound</button>
+      <button class="big alt" id="btnAssist">🧭</button>
+    </div>
+    <div class="disc" data-i18n="menu.disc">Pure fiction. Kutti Raja is a cartoon, not any real tiger, and nobody is ever harmed. Real wildlife emergency? Stay indoors, keep away and call 112.</div>
   </div>
 </div>
 <div id="missions" class="screen hidden"><div class="card"><h1 style="font-size:32px">MISSIONS</h1><div id="missionList"></div><button class="big alt" data-back>⬅ Back</button></div></div>
 <div id="brief" class="screen hidden"><div class="card"><h1 id="briefTitle" style="font-size:30px"></h1><p id="briefArea" style="text-align:center;opacity:.7"></p><p id="briefText" style="font-size:17px;line-height:1.45"></p><p id="briefHow" style="font-size:13px;opacity:.75;line-height:1.5"></p><button class="big" id="btnGo">START</button><button class="big alt" data-back>⬅ Back</button></div></div>
-<div id="pauseScreen" class="screen hidden"><div class="card"><h1 style="font-size:36px">PAUSED</h1><button class="big" id="btnResume">▶ Resume</button><button class="big alt" id="btnRestart">↻ Restart</button><button class="big alt" id="btnQuit">⌂ Menu</button></div></div>
+<div id="pauseScreen" class="screen hidden"><div class="card"><h1 style="font-size:36px" data-i18n="pause.title">PAUSED</h1><button class="big" id="btnResume" data-i18n="pause.resume">▶ Resume</button><button class="big alt" id="btnRestart" data-i18n="pause.restart">↻ Restart</button><button class="big alt" id="btnQuit" data-i18n="pause.menu">⌂ Menu</button></div></div>
+<div id="badgeScreen" class="screen hidden"><div class="card"><h1 style="font-size:32px" data-i18n="badges.title">BADGES</h1><div id="badgeList" class="badges"></div><button class="big alt" data-back data-i18n="back">⬅ Back</button></div></div>
 <div id="result" class="screen hidden"><div class="card">
   <h1 id="resTitle" style="font-size:34px"></h1>
   <p id="resSub" style="text-align:center"></p>
   <img id="resultImg" alt="Capture card">
+  <div id="resBadges" class="badges"></div>
   <div id="resStats"></div>
-  <button class="big" id="btnShare">📲 Share card</button>
-  <button class="big alt" id="btnChallenge">🔗 Copy challenge link</button>
-  <div class="row"><button class="big alt" id="btnRetry">↻ Retry</button><button class="big alt" id="btnNext">Next ➜</button></div>
-  <button class="big alt" id="btnMenu">⌂ Menu</button>
+  <button class="big hidden" id="btnClip" data-i18n="res.clip">🎬 Share capture clip</button>
+  <button class="big" id="btnShare" data-i18n="res.share">📲 Share card</button>
+  <button class="big alt" id="btnChallenge" data-i18n="res.challenge">🔗 Copy challenge link</button>
+  <div class="row"><button class="big alt" id="btnRetry" data-i18n="res.retry">↻ Retry</button><button class="big alt" id="btnNext" data-i18n="res.next">Next ➜</button></div>
+  <button class="big alt" id="btnMenu" data-i18n="res.menu">⌂ Menu</button>
   <p id="resFact" class="disc"></p>
 </div></div>
 <div id="nameDlg" class="screen hidden"><form class="card" id="nameForm"><h1 style="font-size:30px">Names</h1><p style="opacity:.7;text-align:center">Shown on headlines, share cards and challenge links.</p><label>Tiger name<input type="text" id="nameIn" maxlength="18"></label><br><br><label>Your officer name<input type="text" id="officerIn" maxlength="18"></label><button class="big" id="btnNameOk" type="submit">Save</button><button class="big alt" type="button" data-back>⬅ Back</button></form></div>

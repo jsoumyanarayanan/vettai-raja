@@ -43,6 +43,21 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - **Chatter that fits:** no ambient line repeats in a run, and categories cycle through shuffled bags (also across restarts). Tips come from the control room, residents on terraces, camera traps, CRPF posts and watchmen, and they name where Raja actually is. Tea-stall talk plays only at the stall, auto talk only in an auto, and fake forwards only once panic rises. Field hints explain his real behaviour. Loudspeaker and radio calls are spaced 45–75 s apart.
 - **Lockdown streets:** no civilian traffic. Only police cars, forest jeeps, vet units and CRPF trucks patrol. Residents stay indoors near the zoo and forest, with a few in town. M3 becomes "GST Road Lockdown" and M4 "Empty Terminus".
 
+## v6: Maps-style controls and the viral UI pass
+- **Controls fixed.** The stick direction is locked to the camera angle from when you start pushing, so the camera easing in behind Vetri can no longer spin him in circles. Turning is smoothed: tight at a walk, wider arcs at a sprint. The camera only swings in behind while you push forward.
+- **Route guidance like Google Maps.** A* over a walkability grid (8 m cells) picks a path around buildings and water to the objective, Raja's freshest trace, or the nearest supply crate. It shows as a blue lane with flowing chevrons, a green turn banner (arrow, distance, label) and a heading-up minimap with the route. Route assist (menu, 🧭) bends you gently along the lane when you are roughly on it.
+- **The 10 UI upgrades:**
+  1. An auto-recorded 9:16 capture clip to share.
+  2. One-tap PLAY with a skippable intro swoop.
+  3. A 🧰 radial tool wheel that slows time (X on desktop).
+  4. Brighter moonlight, a glowing tiger at night, and a white-hot thermal view.
+  5. RAJA-CAM picture-in-picture.
+  6. Comic speech bubbles over nearby speakers, with voice blips.
+  7. A ghost rival replaying the challenger's route from the link.
+  8. A Tamil/English toggle for menus and HUD.
+  9. Slow-mo on a full dose, a drone cutaway at capture, and shake on a charge.
+  10. 12 collectable badges on the result screen and share card.
+
 ## Develop
 ```bash
 npm install

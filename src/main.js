@@ -1,14 +1,17 @@
 // Bootstrap: renderer, lights, world, menus, daily hunt, streaks, leaderboard, challenge links.
 import * as THREE from 'three';
-import { buildWorld } from './world.js';
+import { buildWorld, collide, inLake } from './world.js';
 import { buildAmbience } from './ambience.js';
 import { Game } from './game.js';
 import { HUD } from './hud.js';
 import { initInput, pollKeys, endFrame, input } from './input.js';
 import { initAudio, setMuted, muted } from './audio.js';
-import { MISSIONS, FACTS } from './data.js';
+import { MISSIONS, FACTS, MAP } from './data.js';
 import { store, todaySeed, fmtTime, pick, rescueNo } from './util.js';
 import { makeCard, makeHeadline, shareCard, cardBlob } from './card.js';
+import { t, setLang, lang, applyStatic } from './i18n.js';
+import { BADGES, awardBadges, badgeCount } from './badges.js';
+import { Clip } from './clip.js';
 
 const $ = s => document.querySelector(s);
 const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden')); if (id) $(id).classList.remove('hidden'); };
@@ -37,27 +40,38 @@ const torch = new THREE.SpotLight(0xfff1c8, 60, 45, 0.45, 0.5, 1.2); torch.visib
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 // ---------- Boot ----------
-let game, hud;
+let game, hud, clip;
+const pipCam = new THREE.PerspectiveCamera(50, 1, 0.3, 140);
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first
 function boot() {
   buildWorld(scene, quality);
   const ambience = buildAmbience(scene, quality);
   hud = new HUD();
   game = new Game({ renderer, scene, camera, lights: { hemi, sun, torch }, hud, quality });
-  game.onEnd = onEnd;
+  { const t0 = performance.now(); game.nav.prepare(); console.log('nav grid ms', Math.round(performance.now() - t0)); }
+  game.onEnd = onEnd; game.pipCam = pipCam; game.settings = store.get('settings', { assist: true });
+  clip = new Clip(canvas, quality.low);
+  setLang(lang);
   initInput(canvas, $('#ui'));
   $('#loading').classList.add('hidden');
   bindMenu();
   menu();
-  if (params.has('debug')) { window.__game = game; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; s(c); }; } // QA hook
+  if (params.has('debug')) { window.__game = game; window.__world = { collide, inLake }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = true; s(c); }; } // QA hook
   let last = performance.now();
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     pollKeys();
     ambience.update(now / 1000, game.env || {});
-    if (game.running) game.update(dt);
-    else { const t = now / 9000; camera.position.set(Math.cos(t) * 260 + 150, 120, Math.sin(t) * 260 - 80); camera.lookAt(150, 0, -80); } // menu flyover
+    if (game.running) game.update(dt * game.timeScale(dt));
+    else { const k = now / 9000; camera.position.set(Math.cos(k) * 260 + 150, 120, Math.sin(k) * 260 - 80); camera.lookAt(150, 0, -80); } // menu flyover
     renderer.render(scene, camera);
+    if (game.running && game.pip) { // Raja-cam picture-in-picture, drawn into the #pip frame
+      const r = $('#pip').getBoundingClientRect(), b = 3, s = r.width - b * 2;
+      renderer.setScissorTest(true); renderer.setScissor(r.left + b, innerHeight - r.bottom + b, s, s); renderer.setViewport(r.left + b, innerHeight - r.bottom + b, s, s);
+      renderer.render(scene, pipCam);
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+    }
+    clip.frame(game, now);
     endFrame();
   });
 }
@@ -67,7 +81,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#nameDlg').clas
 // ---------- Persistent state ----------
 const params = new URLSearchParams(location.search);
 const pSeed = Number(params.get('seed'));
-const challenge = Number.isInteger(pSeed) && pSeed > 20260000 ? { seed: pSeed, t: +params.get('t') || 0, n: (params.get('n') || '').slice(0, 18), by: (params.get('by') || 'A friend').slice(0, 18) } : null;
+const challenge = Number.isInteger(pSeed) && pSeed > 20260000 ? { seed: pSeed, t: +params.get('t') || 0, n: (params.get('n') || '').slice(0, 18), by: (params.get('by') || 'A friend').slice(0, 18), path: decodePath(params.get('g')) } : null;
 const tigerName = () => store.get('tigerName', 'Kutti Raja');
 const officerName = () => store.get('officer', 'Vetri');
 const dayNo = () => { const s = String(todaySeed()); return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) / 864e5); };
@@ -82,18 +96,25 @@ let lastCfg = null;
 function menu() {
   game.running = false; hud.hide(); show('#menu');
   const seed = todaySeed(), s = streak();
-  $('#huntSub').textContent = `Puli Rescue #${rescueNo(seed)} · same tiger for all Chennai today${s ? ` · 🔥 ${s}-day streak` : ''}`;
+  applyStatic();
+  $('#huntSub').textContent = t('menu.playSub', { n: rescueNo(seed) }) + (s ? ' · ' + t('menu.streak', { n: s }) : '');
+  $('#btnBadges').textContent = t('menu.badges', { n: badgeCount(), m: BADGES.length });
+  $('#btnLang').textContent = t('menu.lang');
+  $('#btnAssist').textContent = t(game.settings.assist ? 'menu.assistOn' : 'menu.assistOff');
   const done = store.get('done', {});
   $('#missionSub').textContent = `Story mode · ${Object.keys(done).length}/${MISSIONS.length} done`;
   if (challenge) {
     $('#challenge').classList.remove('hidden');
     $('#challenge').textContent = `⚔️ ${challenge.by} got ${challenge.n || 'Kutti Raja'} home in ${fmtTime(challenge.t)} · Puli Rescue #${rescueNo(challenge.seed)}. Unga turn!`;
   }
-  $('#btnSound').textContent = muted ? '🔇 Sound off' : '🔊 Sound on';
+  $('#btnSound').textContent = t(muted ? 'menu.soundOff' : 'menu.soundOn');
 }
 function bindMenu() {
   document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => menu());
-  $('#btnHunt').onclick = () => { initAudio(); const seed = challenge?.seed || todaySeed(); briefHunt(seed); };
+  $('#btnHunt').onclick = () => { initAudio(); run({ mode: 'hunt', seed: challenge?.seed || todaySeed() }); }; // one tap to play
+  $('#btnBadges').onclick = () => badgeScreen();
+  $('#btnLang').onclick = () => { setLang(lang === 'ta' ? 'en' : 'ta'); menu(); };
+  $('#btnAssist').onclick = () => { game.settings.assist = !game.settings.assist; store.set('settings', game.settings); menu(); };
   $('#btnMissions').onclick = () => { initAudio(); missionList(); };
   $('#btnSound').onclick = () => { initAudio(); setMuted(!muted); menu(); };
   $('#btnName').onclick = () => { $('#nameIn').value = tigerName(); $('#officerIn').value = officerName(); show('#nameDlg'); $('#nameIn').focus(); };
@@ -105,7 +126,7 @@ function bindMenu() {
   $('#btnResume').onclick = () => { game.paused = false; hud.pause(false); };
   $('#btnRestart').onclick = () => { hud.pause(false); run(lastCfg); };
   $('#btnQuit').onclick = () => { hud.pause(false); game.cleanup(); menu(); };
-  $('#btnRetry').onclick = () => run(lastCfg);
+  $('#btnRetry').onclick = () => run(runAgain = lastCfg);
   $('#btnMenu').onclick = () => menu();
 }
 function missionList() {
@@ -121,9 +142,17 @@ function missionList() {
   });
   show('#missions');
 }
-function briefHunt(seed) {
-  const M = game.huntConfig(seed);
-  brief({ mode: 'hunt', seed }, M.title, `Whole map · ${M.time}${M.rain ? ' · rain' : ''}`, M.brief + (challenge && challenge.seed === seed ? `  Target: beat ${fmtTime(challenge.t)}.` : ''));
+function badgeScreen() {
+  const have = store.get('badges', {});
+  $('#badgeList').innerHTML = '';
+  for (const b of BADGES) $('#badgeList').appendChild(badgeEl(b, !have[b.id], false));
+  show('#badgeScreen');
+}
+function badgeEl(b, locked, fresh) {
+  const d = document.createElement('div'); d.className = 'badge' + (locked ? ' locked' : '') + (fresh ? ' new' : '');
+  d.innerHTML = '<b></b><strong></strong><div style="opacity:.7"></div>';
+  d.querySelector('b').textContent = b.icon; d.querySelector('strong').textContent = (fresh ? 'NEW · ' : '') + b[lang === 'ta' ? 'ta' : 'en']; d.lastChild.textContent = b.how;
+  return d;
 }
 function brief(cfg, title, area, text) {
   $('#briefTitle').textContent = title; $('#briefArea').textContent = area; $('#briefText').textContent = text;
@@ -132,10 +161,12 @@ function brief(cfg, title, area, text) {
   show('#brief');
 }
 function run(cfg) {
-  lastCfg = cfg; show(null);
-  game.start({ ...cfg, tigerName: tigerName() });
+  lastCfg = cfg; show(null); clip.reset();
   game.ghost = cfg.mode === 'hunt' && challenge && challenge.seed === cfg.seed ? challenge : null;
+  game.skipIntro = cfg === runAgain; // retry skips the intro
+  game.start({ ...cfg, tigerName: tigerName() });
 }
+let runAgain = null;
 
 // ---------- End of run ----------
 async function onEnd(r) {
@@ -147,7 +178,7 @@ async function onEnd(r) {
   $('#btnNext').onclick = () => run({ mode: 'mission', index: cfg.index + 1 });
   $('#btnChallenge').classList.toggle('hidden', !(r.win && isHunt));
   $('#btnShare').classList.toggle('hidden', !r.win);
-  $('#resultImg').classList.add('hidden');
+  $('#resultImg').classList.add('hidden'); $('#resBadges').innerHTML = ''; $('#btnClip').classList.add('hidden'); applyStatic();
   if (isHunt) bumpStreak(); // a played day counts, win or lose
   if (!r.win) {
     $('#resTitle').textContent = 'OPERATION FAILED';
@@ -168,13 +199,21 @@ async function onEnd(r) {
     extra = `<p style="text-align:center">🔥 ${s}-day streak · Naalaikku pudhu Raja in ${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m</p><table class="lb">${lb.slice(0, 5).map((e, i) => `<tr><td>#${i + 1}</td><td>${fmtTime(Number(e.t))}</td><td>${(Number(e.s) || 0).toLocaleString('en-IN')} pts</td></tr>`).join('')}</table>`;
     if (challenge && challenge.seed === cfg.seed) extra = `<p style="text-align:center;font-weight:800">${r.time < challenge.t ? `🏆 You beat ${escapeHtml(challenge.by)} by ${fmtTime(challenge.t - r.time)}!` : `${escapeHtml(challenge.by)} still faster by ${fmtTime(r.time - challenge.t)}. Retry!`}</p>` + extra;
   }
+  // Badges, then the capture clip (it finishes encoding a moment after the cutscene).
+  const { earned, fresh } = awardBadges(r);
+  for (const b of earned) $('#resBadges').appendChild(badgeEl(b, false, fresh.has(b.id)));
+  Promise.race([clip.done, new Promise(res => setTimeout(res, 3000))]).then(() => {
+    if (!clip.blob) return;
+    $('#btnClip').classList.remove('hidden');
+    $('#btnClip').onclick = async () => { const res = await clip.share(`${name} caught in ${fmtTime(r.time)} · Kutti Raja Escape`); if (res === 'downloaded') $('#btnClip').textContent = '✅ Clip saved'; };
+  });
   $('#resTitle').textContent = `${name.toUpperCase()} CAPTURED! · ${r.grade}`;
   $('#resSub').textContent = `${fmtTime(r.time)} · ${r.darts} darts · ${r.score.toLocaleString('en-IN')} pts`;
   $('#resStats').innerHTML = extra;
   const url = shareUrl(cfg, r, name);
   const headline = makeHeadline(r, name);
   const modeLabel = isHunt ? `Puli Rescue #${rescueNo(cfg.seed)}` : MISSIONS[cfg.index].title;
-  const card = await makeCard(r, { tigerName: name, modeLabel, url, headline });
+  const card = await makeCard(r, { tigerName: name, modeLabel, url, headline, badges: earned.map(b => b.icon).join(' ') });
   $('#resultImg').src = card.toDataURL('image/jpeg', 0.9); $('#resultImg').classList.remove('hidden');
   const darts = '💉'.repeat(Math.min(r.hits, 8)) + '▫️'.repeat(Math.max(0, Math.min(r.darts - r.hits, 6)));
   const text = `PULI TIMES · ${modeLabel} 🐯\n${name} home in ${fmtTime(r.time)} · Grade ${r.grade}\n${darts}🕸️  Panic ${'⭐'.repeat(r.peakStars)}${'☆'.repeat(5 - r.peakStars)}\nUnga turn 👉`;
@@ -185,6 +224,26 @@ async function onEnd(r) {
 function shareUrl(cfg, r, name) {
   const base = location.origin + location.pathname;
   if (cfg.mode !== 'hunt') return base;
-  return `${base}?seed=${cfg.seed}&t=${Math.round(r.time)}&n=${encodeURIComponent(name)}&by=${encodeURIComponent(officerName())}`;
+  return `${base}?seed=${cfg.seed}&t=${Math.round(r.time)}&n=${encodeURIComponent(name)}&by=${encodeURIComponent(officerName())}&g=${encodePath(r.trail)}`;
+}
+// Ghost path in the challenge link: [step, x0, z0, dx1, dz1, ...] as int16, base64url. At most ~300 points.
+export function encodePath(trail = []) {
+  if (trail.length < 2) return '';
+  const step = Math.ceil(trail.length / 300), pts = trail.filter((_, i) => i % step === 0);
+  const a = new Int16Array(3 + (pts.length - 1) * 2); a[0] = step; a[1] = pts[0][0]; a[2] = pts[0][1];
+  for (let i = 1; i < pts.length; i++) { a[1 + i * 2] = pts[i][0] - pts[i - 1][0]; a[2 + i * 2] = pts[i][1] - pts[i - 1][1]; }
+  return btoa(String.fromCharCode(...new Uint8Array(a.buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+// Untrusted input (anyone can craft a link): bounded size, finite numbers, clamped to the map.
+export function decodePath(s) {
+  try {
+    if (!s || s.length > 3000) return null;
+    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')), u = Uint8Array.from(bin, c => c.charCodeAt(0));
+    if (u.length < 10 || u.length % 2) return null;
+    const a = new Int16Array(u.buffer), step = a[0]; if (step < 1 || step > 20) return null;
+    const pts = [[a[1], a[2]]], H = MAP.half;
+    for (let i = 3; i + 1 < a.length; i += 2) { const p = pts[pts.length - 1]; pts.push([Math.max(-H, Math.min(H, p[0] + a[i])), Math.max(-H, Math.min(H, p[1] + a[i + 1]))]); }
+    return { step, pts };
+  } catch { return null; }
 }
 function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
