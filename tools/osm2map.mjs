@@ -5,15 +5,21 @@ const [, , inFile, outFile, lat0s, lon0s] = process.argv;
 const lat0 = +lat0s, lon0 = +lon0s, kx = Math.cos(lat0 * Math.PI / 180) * 111320, kz = 110540;
 const raw = JSON.parse(fs.readFileSync(inFile, 'utf8'));
 const P = g => g.map(({ lat, lon }) => [+((lon - lon0) * kx).toFixed(1), +(-(lat - lat0) * kz).toFixed(1)]);
-// Douglas-Peucker simplification.
-function simp(pts, eps = 1.5) {
+// Douglas-Peucker simplification; closed rings are split at their farthest vertex first.
+function dp(pts, eps) {
   if (pts.length < 3) return pts;
   const [a, b] = [pts[0], pts[pts.length - 1]]; let dmax = 0, idx = 0;
   for (let i = 1; i < pts.length - 1; i++) {
-    const [x, z] = pts[i], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
-    const d = Math.abs(dx * (a[1] - z) - (a[0] - x) * dz) / L; if (d > dmax) { dmax = d; idx = i; }
+    const [x, z] = pts[i], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+    const d = L ? Math.abs(dx * (a[1] - z) - (a[0] - x) * dz) / L : Math.hypot(x - a[0], z - a[1]); if (d > dmax) { dmax = d; idx = i; }
   }
-  return dmax > eps ? [...simp(pts.slice(0, idx + 1), eps).slice(0, -1), ...simp(pts.slice(idx), eps)] : [a, b];
+  return dmax > eps ? [...dp(pts.slice(0, idx + 1), eps).slice(0, -1), ...dp(pts.slice(idx), eps)] : [a, b];
+}
+function simp(pts, eps = 1.5) {
+  const closed = pts.length > 3 && pts[0][0] === pts.at(-1)[0] && pts[0][1] === pts.at(-1)[1];
+  if (!closed) return dp(pts, eps);
+  let far = 1, fd = 0; pts.forEach((p, i) => { const d = Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]); if (d > fd) { fd = d; far = i; } });
+  return [...dp(pts.slice(0, far + 1), eps).slice(0, -1), ...dp(pts.slice(far), eps)];
 }
 const W = { motorway: 20, trunk: 18, primary: 14, secondary: 11, tertiary: 9, unclassified: 7, residential: 6, living_street: 5, service: 4, track: 4 };
 const KIND = { motorway: 'highway', trunk: 'highway', primary: 'highway', secondary: 'arterial', tertiary: 'arterial', unclassified: 'local', residential: 'local', living_street: 'local', service: 'local', track: 'path' };

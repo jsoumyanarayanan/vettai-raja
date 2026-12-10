@@ -62,7 +62,12 @@ function applyOSM(o) {
   set('enclosure', zc[0] + (Z.x1 - Z.x0) * 0.2, zc[1]); MAP.enclosure = { x: zc[0] + (Z.x1 - Z.x0) * 0.2, z: zc[1], r: 28 };
   set('perungalathur', north[0], north[1] + 40);
   for (const l of o.landmarks) set(l.id, l.x, l.z, l.name);
-  const st = MAP.landmarks.find(l => l.id === 'station'); set('junction', st.x + 60, st.z);
+  const enc = MAP.landmarks.find(l => l.id === 'enclosure'); MAP.enclosure = { x: enc.x, z: enc.z, r: 28 };
+  const fly = o.roads.find(r => /flyover/i.test(r.name)); const st = MAP.landmarks.find(l => l.id === 'station');
+  if (fly) set('junction', fly.pts[0][0], fly.pts[0][1]); else set('junction', st.x + 60, st.z);
+  // Places off the data: Mudichur lies west on the Walajabad road, Urapakkam south of KCBT.
+  const wal = o.roads.find(r => /walajabad/i.test(r.name)); if (wal) { const p = wal.pts.reduce((a, b) => (b[0] < a[0] ? b : a)); set('mudichur', p[0] + 60, p[1]); }
+  const kc = MAP.landmarks.find(l => l.id === 'kcbt'); set('urapakkam', kc.x - 250, kc.z + 400);
 }
 // Positions are written relative to landmarks so missions work on both the sketch and the live map.
 export const at = (id, dx = 0, dz = 0) => { const l = MAP.landmarks.find(l => l.id === id); return [l.x + dx, l.z + dz]; };

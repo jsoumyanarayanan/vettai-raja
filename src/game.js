@@ -60,8 +60,11 @@ export class Game {
     this.crowdMult = M.crowd || 1;
     this.setLighting();
 
-    // Nudge spawns out of buildings.
-    for (const pt of [M.player, M.tiger]) { const c = collide(pt[0], pt[1], 3, {}); pt[0] = c.x; pt[1] = c.z; }
+    // Nudge spawns out of buildings and water.
+    for (const pt of [M.player, M.tiger]) {
+      for (let k = 0; k < 40 && inLake(pt[0], pt[1], 4) && !(pt === M.tiger && M.swim); k++) pt[0] += 6;
+      const c = collide(pt[0], pt[1], 3, {}); pt[0] = c.x; pt[1] = c.z;
+    }
     this.player = new Player(this.scene, M.player[0], M.player[1]);
     this.player.yaw = Math.atan2(M.tiger[0] - M.player[0], M.tiger[1] - M.player[1]);
     this.camYaw = this.player.yaw;

@@ -322,6 +322,37 @@ export function buildWorld(scene, quality) {
       const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
       bldg.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: b.h || (1 + Math.floor(rnd() * rnd() * 4)) * 3.3 + 0.5, poly: b.pts });
     }
+    // OSM maps only a fraction of Vandalur's houses: infill street-facing buildings along real roads.
+    const SG = 32, segGrid = new Map(), sk = (x, z) => Math.floor(x / SG) * 100003 + Math.floor(z / SG);
+    const segs = [];
+    for (const r of MAP.roads) for (let i = 0; i < r.pts.length - 1; i++) segs.push([...r.pts[i], ...r.pts[i + 1], r.width / 2]);
+    if (MAP.rail) for (let i = 0; i < MAP.rail.length - 1; i++) segs.push([...MAP.rail[i], ...MAP.rail[i + 1], 6]);
+    for (const s of segs) {
+      const [ax, az, bx, bz] = s;
+      for (let x = Math.min(ax, bx) - SG; x <= Math.max(ax, bx) + SG; x += SG) for (let z = Math.min(az, bz) - SG; z <= Math.max(az, bz) + SG; z += SG) {
+        const k = sk(x, z); if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push(s);
+      }
+    }
+    const nearRoad = (x, z, pad) => (segGrid.get(sk(x, z)) || []).some(([ax, az, bx, bz, hw]) => distToSeg(x, z, ax, az, bx, bz) < hw + pad);
+    const osmBoxes = bldg.slice();
+    for (const r of MAP.roads) {
+      if (r.kind === 'path' || bldg.length > 1800) continue;
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 12) continue;
+        const ux = (bx - ax) / L, uz = (bz - az) / L, yaw = Math.atan2(ux, uz);
+        for (let t = 8; t < L - 8; t += 16 + rnd() * 10) for (const s of [1, -1]) {
+          if (rnd() > (r.kind === 'local' ? 0.7 : 0.55)) continue;
+          const w = 8 + rnd() * 6, d = 8 + rnd() * 6, off = r.width / 2 + 3 + d / 2;
+          const x = ax + ux * t + uz * s * off, z = az + uz * t - ux * s * off;
+          if (Math.abs(x) > MAP.half - 20 || Math.abs(z) > MAP.half - 20) continue;
+          if (inZoo(x, z) || inLake(x, z, 6) || nearRoad(x, z, Math.max(w, d) / 2 - 1)) continue;
+          if (special.some(([sx, sz, sr]) => Math.hypot(x - sx, z - sz) < sr)) continue;
+          if (osmBoxes.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.z - z) < (b.d + d) / 2)) continue;
+          if (bldg.some(b => !b.poly && Math.hypot(b.x - x, b.z - z) < (Math.max(w, d) + Math.max(b.w, b.d)) * 0.5)) continue;
+          bldg.push({ x, z, w, d, yaw, h: (1 + Math.floor(rnd() * rnd() * 4)) * 3.3 + 0.5 });
+        }
+      }
+    }
   } else for (const [x0, x1, z0, z1, step, p] of zones)
     for (let x = x0 + step / 2; x < x1; x += step) for (let z = z0 + step / 2; z < z1; z += step) {
       if (rnd() > p) continue;
@@ -353,16 +384,21 @@ export function buildWorld(scene, quality) {
       const k = 0.8; addCollider({ type: 'box', x0: b.x - b.w * k / 2, x1: b.x + b.w * k / 2, z0: b.z - b.d * k / 2, z1: b.z + b.d * k / 2, h: b.h });
       return;
     }
-    dummy.position.set(b.x, b.h / 2, b.z); dummy.scale.set(b.w, b.h, b.d); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    const yaw = b.yaw || 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const loc = (lx, lz) => [b.x + lx * cy + lz * sy, b.z - lx * sy + lz * cy]; // box-local → world (rotation about y)
+    dummy.position.set(b.x, b.h / 2, b.z); dummy.scale.set(b.w, b.h, b.d); dummy.rotation.set(0, yaw, 0); dummy.updateMatrix();
     bInst.setMatrixAt(i, dummy.matrix); bInst.setColorAt(i, col.setHex(palette[Math.floor(rnd() * palette.length)]));
     dummy.position.set(b.x, 1.6, b.z); dummy.scale.set(b.w + 0.3, 0.7, b.d + 0.3); dummy.updateMatrix();
     shopInst.setMatrixAt(i, dummy.matrix); shopInst.setColorAt(i, col.setHSL(rnd(), 0.75, 0.45));
-    dummy.position.set(b.x + b.w * 0.25, b.h + 0.7, b.z - b.d * 0.2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tankInst.setMatrixAt(i, dummy.matrix);
+    { const [tx, tz] = loc(b.w * 0.25, -b.d * 0.2); dummy.position.set(tx, b.h + 0.7, tz); } dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tankInst.setMatrixAt(i, dummy.matrix);
     if (b.h > 4) for (const s of [1, -1]) { // window band on two faces
-      dummy.position.set(b.x, b.h * 0.62, b.z + s * (b.d / 2 + 0.02)); dummy.scale.set(b.w * 0.75, Math.min(1.2, b.h * 0.15), 0.05); dummy.updateMatrix();
+      { const [wx, wz] = loc(0, s * (b.d / 2 + 0.02)); dummy.position.set(wx, b.h * 0.62, wz); } dummy.scale.set(b.w * 0.75, Math.min(1.2, b.h * 0.15), 0.05); dummy.updateMatrix();
       winInst.setMatrixAt(wi++, dummy.matrix);
     }
-    addCollider({ type: 'box', x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2, h: b.h });
+    if (yaw) { // rotated infill: bounding box of the rotated footprint, shrunk so streets stay walkable
+      const hw = (Math.abs(cy) * b.w + Math.abs(sy) * b.d) / 2 * 0.8, hd = (Math.abs(sy) * b.w + Math.abs(cy) * b.d) / 2 * 0.8;
+      addCollider({ type: 'box', x0: b.x - hw, x1: b.x + hw, z0: b.z - hd, z1: b.z + hd, h: b.h });
+    } else addCollider({ type: 'box', x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2, h: b.h });
   });
   winInst.count = wi;
   if (footprintGeos.length) { const fm = new THREE.Mesh(mergeGeometries(footprintGeos), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); fm.castShadow = quality.shadows; fm.receiveShadow = true; scene.add(fm); }
@@ -399,6 +435,11 @@ export function buildWorld(scene, quality) {
     if (inZoo(x, z) || x > Z.x1) continue;
     if (bldg.some(b => Math.abs(b.x - x) < b.w / 2 + 2 && Math.abs(b.z - z) < b.d / 2 + 2)) continue;
     tryTree(x, z, rnd() < 0.4 ? 'palm' : rnd() < 0.6 ? 'neem' : 'scrub');
+  }
+  if (MAP.green) for (const p of MAP.green) { // live map: woods and scrub inside real green polygons
+    const xs = p.map(q => q[0]), zs = p.map(q => q[1]), x0 = Math.max(-MAP.half, Math.min(...xs)), x1 = Math.min(MAP.half, Math.max(...xs)), z0 = Math.max(-MAP.half, Math.min(...zs)), z1 = Math.min(MAP.half, Math.max(...zs));
+    const n = Math.min(400, Math.max(0, (x1 - x0) * (z1 - z0) / 900));
+    for (let i = 0; i < n; i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (inPoly(x, z, p)) tryTree(x, z, rnd() < 0.6 ? 'scrub' : 'neem'); }
   }
   for (const r of MAP.roads) if (r.kind === 'highway') { // avenue palms on medians' edges
     const d = densify(r.pts, 30);
