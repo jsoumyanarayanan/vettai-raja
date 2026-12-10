@@ -30,6 +30,7 @@ export class Player {
       const v = this.vehicle; this.x = v.x; this.z = v.z; this.yaw = v.yaw; this.mesh.visible = false; return;
     }
     this.mesh.visible = true;
+    if (this.para) { this.mesh.userData.animate(dt, 0, false, false); return; } // the game steers the glide
     if (this.knockT > 0) {
       this.knockT -= dt; this.speed = 0;
       this.mesh.position.set(this.x, 0, this.z); this.mesh.userData.animate(dt, 0, false, this.knockT > 0);

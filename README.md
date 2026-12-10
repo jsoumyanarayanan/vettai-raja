@@ -31,6 +31,13 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - **The real operation, from this week's verified news (kept fictional):** CRPF posts behind sandbags, a Nilgiris capture team, a university drone team, five vet darting units, kumki elephants with mahouts, sniffer-dog units, trap cages with tethered goats (empty for days), an armed patrol jeep on the forest-edge road, the evening no-travel advisory, loudspeaker announcements, 112, and a court order to capture alive, all in the radio chatter.
 - **Real escaped-tiger behaviour:** Raja limps on an injured foreleg (no full gallop, uneven gait, quicker to bluff-charge when cornered). Thirst sends him to the nearest real water body, where you'll see him drinking, especially in the midday heat. He rests in dense shade at noon, steers clear of searchlights and guard posts, and gets hungrier over time, which widens the bait lure radius. The HUD shows limping, thirsty, hungry and drinking states when he's in sight.
 
+## v4: air and recon gear
+- 🪂 **Parachute drop** (key 7): a heli lift to ~90 m, then a steerable glide. Pull back to float. It flies over the cordon, but thermal drones and searchlight beams can still catch the canopy.
+- 🚁 **Personal recon drone** (key 8): fly it with the stick from its own camera. It spots Raja within 45 m (thermal at night sees through canopy) and drops bait with DART. 60 s battery, 450 m range.
+- 📡 **GPS tracker dart** (key 9): tag Raja and he stays live on the map.
+- 💨 **Smoke grenade** (key 0): guards and cameras can't see into it for about 14 s.
+- Nets now reach 12 m. Supply crates carry the new gear. Cordon Breaker gives an extra parachute and smoke.
+
 ## Develop
 ```bash
 npm install

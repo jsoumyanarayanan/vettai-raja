@@ -101,6 +101,8 @@ export class HUD {
       $('#btnEnter').textContent = P.vehicle ? 'EXIT' : 'ENTER';
       $('#btnHorn').classList.toggle('hidden', !P.vehicle);
       $('#vehInfo').textContent = P.vehicle ? `${P.vehicle.stats.name} · ${Math.round(Math.abs(P.vehicle.speed) * 3.6)} km/h · ${Math.max(0, Math.round(P.vehicle.hp / P.vehicle.stats.hp * 100))}%` : (G.nearV ? `Press ${input.isTouch ? 'ENTER' : 'E'}: borrow ${G.nearV.stats.name}` : '');
+      if (G.fpv) $('#vehInfo').textContent = `🚁 Recon drone · battery ${Math.ceil(G.fpv.bat)} s · DART drops bait · ENTER returns`;
+      else if (P.para) $('#vehInfo').textContent = `🪂 ${Math.round(P.para.alt)} m · steer with the stick, pull back to float`;
       $('#place').textContent = '📍 ' + (G.stats.placeHere = placeShort(P.x, P.z));
     }
     $('#dose').style.width = Math.round(T.dose * 100) + '%';
@@ -153,6 +155,7 @@ export class HUD {
         c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     }
     if (G.cordon) G.cordon.drawMarks(c, toMM, pxPerM, G.player);
+    if (G.fpv) { const [x, y] = toMM(G.fpv.x, G.fpv.z); c.fillStyle = '#f2c200'; c.strokeStyle = '#000'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.stroke(); c.strokeStyle = 'rgba(242,194,0,0.5)'; c.beginPath(); c.arc(x, y, 45 * pxPerM, 0, 7); c.stroke(); }
     if (G.M.escape) { const [x, y] = toMM(G.M.escape[0], G.M.escape[1]); c.font = '16px system-ui'; c.fillText('🚫', x, y + 5); }
   }
   drawBig() {

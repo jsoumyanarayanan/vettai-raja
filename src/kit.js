@@ -17,25 +17,31 @@ export const TOOLS = {
   thermal: { icon: '🌡️', name: 'Thermal goggles', key: 'Digit4' },
   megaphone: { icon: '📢', name: 'Megaphone', key: 'Digit5' },
   cracker: { icon: '🧨', name: 'Firecracker', key: 'Digit6' },
+  parachute: { icon: '🪂', name: 'Parachute drop', key: 'Digit7' },
+  fpv: { icon: '🚁', name: 'Recon drone', key: 'Digit8' },
+  tracker: { icon: '📡', name: 'GPS tracker dart', key: 'Digit9' },
+  smoke: { icon: '💨', name: 'Smoke grenade', key: 'Digit0' },
 };
-export const START_KIT = { camtrap: 3, cage: 2, flare: 3, thermal: 2, megaphone: 2, cracker: 4 };
+export const START_KIT = { camtrap: 3, cage: 2, flare: 3, thermal: 2, megaphone: 2, cracker: 4, parachute: 1, fpv: 2, tracker: 2, smoke: 3 };
 const LOOT = [
   { reserve: 12, nets: 2, baits: 3, text: '💉 +12 darts · 🕸️ +2 nets · 🍖 +3 bait' },
   { reserve: 18, camtrap: 2, flare: 2, cracker: 2, text: '💉 +18 darts · 📷 +2 camera traps · 🎆 +2 flares · 🧨 +2 crackers' },
   { reserve: 12, cage: 1, baits: 4, thermal: 1, text: '💉 +12 darts · 🪤 cage trap · 🍖 +4 bait · 🌡️ thermal' },
-  { reserve: 24, nets: 3, megaphone: 1, drone: true, text: '💉 +24 darts · 🕸️ +3 nets · 📢 megaphone · 🛸 drone recharged' },
+  { reserve: 24, nets: 3, megaphone: 1, drone: true, fpv: 1, parachute: 1, text: '💉 +24 darts · 🕸️ +3 nets · 📢 megaphone · 🚁 drone battery · 🪂 parachute' },
+  { reserve: 12, tracker: 1, smoke: 2, cracker: 2, text: '💉 +12 darts · 📡 tracker dart · 💨 +2 smoke · 🧨 +2 crackers' },
 ];
 
 const crateGeo = new THREE.BoxGeometry(1.4, 1, 1), tarpGeo = new THREE.BoxGeometry(1.45, 0.25, 1.05);
 const ringGeo = new THREE.RingGeometry(1.4, 1.8, 24);
 
 export class Kit {
-  constructor(scene) { this.scene = scene; this.crates = []; this.placed = []; this.flares = []; this.callCD = 0; }
+  constructor(scene) { this.scene = scene; this.crates = []; this.placed = []; this.flares = []; this.smokes = []; this.callCD = 0; }
 
   clear() {
     for (const c of this.crates) this.scene.remove(c.mesh);
     for (const p of this.placed) this.scene.remove(p.mesh);
     for (const f of this.flares) { this.scene.remove(f.mesh); this.scene.remove(f.light); }
+    for (const s of this.smokes) this.scene.remove(s.mesh); this.smokes = [];
     this.crates = []; this.placed = []; this.flares = []; this.callCD = 0; this.dropped = false;
   }
   reset(G) {
@@ -92,6 +98,11 @@ export class Kit {
       const f = this.flares[i]; f.t -= dt; f.light.intensity = 40 * Math.max(0, f.t / 8) * (0.8 + Math.random() * 0.4);
       if (f.t <= 0) { this.scene.remove(f.mesh); this.scene.remove(f.light); this.flares.splice(i, 1); }
     }
+    for (let i = this.smokes.length - 1; i >= 0; i--) {
+      const s = this.smokes[i]; s.t -= dt; const k = 1 - s.t / 14;
+      s.mesh.scale.setScalar(0.4 + Math.min(1, k * 4) * 1.0); s.mesh.children.forEach((c, j) => { c.position.y = 1.5 + j * 0.4 + k * 2; c.material.opacity = Math.min(0.75, s.t / 4) * 0.8; });
+      if (s.t <= 0) { this.scene.remove(s.mesh); this.smokes.splice(i, 1); }
+    }
     if (P.thermalT > 0) { P.thermalT -= dt; G.knownTiger = { x: G.tiger.x, z: G.tiger.z, t, kind: 'drone' }; }
   }
 
@@ -122,9 +133,21 @@ export class Kit {
     G.hint('No space here for a vehicle. Move to the road.');
   }
 
+  inSmoke(x, z) { return this.smokes.some(s => Math.hypot(s.x - x, s.z - z) < 9); }
   use(id, G) {
     const P = G.player, k = P.kit;
     if (!k[id]) return G.hint(`${TOOLS[id].icon} ${TOOLS[id].name}: none left. Find a 🧰 kit crate.`);
+    if (P.para && id !== 'thermal') return G.hint('Parachute-la irukkum podhu adhu mudiyaadhu.');
+    if (id === 'parachute') { k[id]--; return G.startPara(); }
+    if (id === 'fpv') { if (P.vehicle) return G.hint('Irangi drone vidu (get out of the vehicle).'); k[id]--; return G.startFpv(); }
+    if (id === 'tracker') { if (G.fireDart(true)) k[id]--; return; }
+    if (id === 'smoke') {
+      k[id]--;
+      const g = new THREE.Group();
+      for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(2.4 + Math.random(), 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8c8c8, transparent: true, opacity: 0.7, depthWrite: false })); m.position.set((Math.random() - 0.5) * 8, 1.5, (Math.random() - 0.5) * 8); g.add(m); }
+      g.position.set(P.x, 0, P.z); this.scene.add(g); this.smokes.push({ x: P.x, z: P.z, t: 14, mesh: g }); sfx.drone();
+      return G.hint('💨 Smoke! Cameras and guards can\'t see into it for ~14 s.');
+    }
     if (P.vehicle && (id === 'camtrap' || id === 'cage')) return G.hint('Irangi place pannu (get out of the vehicle).');
     k[id]--;
     const fx = P.x + Math.sin(P.yaw) * 2, fz = P.z + Math.cos(P.yaw) * 2;

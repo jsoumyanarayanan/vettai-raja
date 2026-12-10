@@ -25,7 +25,7 @@ button { font: inherit; cursor: pointer; }
 /* HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #minimap { position: absolute; left: calc(10px + var(--safe-l)); top: 10px; width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
-#place { position: absolute; left: calc(150px + var(--safe-l)); top: 112px; font-size: 12px; font-weight: 700; background: var(--panel); padding: 3px 8px; border-radius: 8px; max-width: 170px; }
+#place { position: absolute; left: calc(150px + var(--safe-l)); top: 150px; font-size: 12px; font-weight: 700; background: var(--panel); padding: 3px 8px; border-radius: 8px; max-width: 170px; }
 #bars { position: absolute; left: calc(10px + var(--safe-l)); top: 176px; width: 132px; }
 .bar { height: 6px; background: rgba(0,0,0,.5); border-radius: 3px; margin-bottom: 4px; overflow: hidden; }
 .bar > i { display: block; height: 100%; }
@@ -89,8 +89,8 @@ button { font: inherit; cursor: pointer; }
 #stealth { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); background: var(--panel); padding: 4px 12px; border-radius: 10px; font-weight: 800; font-size: 13px; text-align: center; min-width: 170px; }
 #stealth .bar { margin-top: 3px; } #stealthBar { background: #ffcc00; } #stealth.seen #stealthBar { background: #ff3030; }
 #btnCall.cd { opacity: .5; } #btnCall span { font-size: 11px; }
-#toolbar { position: absolute; left: calc(150px + var(--safe-l)); top: 58px; display: flex; gap: 6px; pointer-events: none; }
-#controls #toolbar .btn { position: relative; width: 44px; height: 44px; font-size: 18px; border-radius: 12px; }
+#toolbar { position: absolute; left: calc(150px + var(--safe-l)); top: 56px; display: flex; flex-wrap: wrap; gap: 5px; width: 250px; pointer-events: none; }
+#controls #toolbar .btn { position: relative; width: 44px; height: 40px; font-size: 18px; border-radius: 12px; }
 #toolbar .btn i { position: absolute; right: -4px; bottom: -4px; background: #ffd23f; color: #111; font: 800 11px system-ui; border-radius: 8px; padding: 1px 5px; font-style: normal; }
 body:not(.touch) #controls #toolbar .btn { transform: none; }
 #stick { position: absolute; width: 140px; height: 140px; left: 30px; bottom: calc(40px + var(--safe-b)); border-radius: 50%; border: 3px solid rgba(255,255,255,.35); background: rgba(0,0,0,.2); opacity: .55; }
@@ -145,7 +145,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <div id="popup" class="hidden" aria-live="polite"></div>
     <div id="vehInfo"></div>
     <div id="dosebar"><div id="tstate"></div><div id="doseTrack"><div id="dose"></div></div></div>
-    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone · 1–6 tools · H horn · R reload · M map · P pause</div>
+    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
     <div id="roar"></div><div id="hurt"></div><div id="hitm"></div>
   </div>
   <div id="controls" class="hidden">
@@ -167,6 +167,10 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
       <button class="btn tool" data-act="tool:thermal" aria-label="Thermal goggles">🌡️<i></i></button>
       <button class="btn tool" data-act="tool:megaphone" aria-label="Megaphone">📢<i></i></button>
       <button class="btn tool" data-act="tool:cracker" aria-label="Firecracker">🧨<i></i></button>
+      <button class="btn tool" data-act="tool:parachute" aria-label="Parachute drop">🪂<i></i></button>
+      <button class="btn tool" data-act="tool:fpv" aria-label="Recon drone">🚁<i></i></button>
+      <button class="btn tool" data-act="tool:tracker" aria-label="GPS tracker dart">📡<i></i></button>
+      <button class="btn tool" data-act="tool:smoke" aria-label="Smoke grenade">💨<i></i></button>
     </div>
   </div>
   <div id="bigmapWrap" class="hidden" data-act="map"><canvas id="bigmap" width="640" height="640"></canvas></div>

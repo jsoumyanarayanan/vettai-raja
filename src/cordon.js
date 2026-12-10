@@ -101,6 +101,12 @@ export class Cordon {
   // Can observer o see the player? Returns 0..1 visibility.
   visibility(o, P, G) {
     const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz);
+    if (G.kit.inSmoke(P.x, P.z) && d > 3) return 0;                   // smoke blinds everyone but someone standing in it
+    if (P.para && P.para.alt > 12) {                                  // in the air: only drones and searchlight beams catch a canopy
+      if (o.type === 'drone') return d < 35 ? 0.6 : 0;
+      if (o.type === 'tower') return d < o.range * 1.6 && Math.abs(angDiff(o.yaw, Math.atan2(dx, dz))) < o.fov ? 0.5 : 0;
+      return 0;
+    }
     if (o.type === 'drone') {
       if (d > o.range) return 0;
       return world.coverAt(P.x, P.z) > 0.45 ? 0 : (1 - d / o.range) * 0.8;  // thermal: only canopy hides you
@@ -138,7 +144,7 @@ export class Cordon {
         } else o.yaw = o.yaw + Math.sin(this.t * 0.5 + o.hx) * dt * 0.6;
         o.mesh.position.set(o.x, Math.abs(Math.sin(this.t * 7)) * 0.04, o.z); o.mesh.rotation.y = o.yaw;
         // Hearing: sprinting and engines carry; sneaking is silent.
-        const dd = Math.hypot(P.x - o.x, P.z - o.z), noise = P.vehicle ? 40 : P.sneak ? 2 : P.speed > 5 ? 16 : 6;
+        const dd = Math.hypot(P.x - o.x, P.z - o.z), noise = P.para ? 0 : P.vehicle ? 40 : P.sneak ? 2 : P.speed > 5 ? 16 : 6;
         if (dd < noise) { o.susp = Math.min(99, o.susp + 25 * dt); if (o.state === 'patrol') { o.state = 'investigate'; o.tx = P.x; o.tz = P.z; } }
       } else if (o.type === 'tower') { o.yaw = o.base + Math.sin(this.t * 0.35 + o.phase) * 1.1; o.mesh.rotation.y = o.yaw; }
       else if (o.type === 'cctv') { o.yaw = o.base + Math.sin(this.t * 0.5 + o.phase) * 0.8; o.mesh.rotation.y = o.yaw; o.led.visible = Math.sin(this.t * 4) > 0; }

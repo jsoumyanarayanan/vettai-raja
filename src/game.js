@@ -83,6 +83,7 @@ export class Game {
         const a = Math.atan2(this.player.x - zc[0], this.player.z - zc[1]); this.player.x += Math.sin(a) * 12; this.player.z += Math.cos(a) * 12;
       }
       this.cordon = new Cordon(this.scene, this);
+      this.player.kit.parachute += 1; this.player.kit.smoke += 1; // the air route and cover are the point of this mission
     }
     this.traffic = new Traffic(this.scene); this.traffic.mult = M.traffic ?? 1;
     for (const p of world.parked) this.traffic.addParked(p);
@@ -140,6 +141,8 @@ export class Game {
     (this.darts || []).forEach(d => this.scene.remove(d.mesh));
     this.darts = []; this.cage = null;
     this.pugs.clear(); this.kit.clear();
+    if (this.fpv) { this.scene.remove(this.fpv.mesh); this.fpv = null; }
+    if (this.canopy && this.player) { this.player.mesh.remove(this.canopy); this.canopy = null; }
     if (this.cordon) { this.cordon.dispose(); this.cordon = null; }
     setEngine(false); setIntensity(0); setRain(0); this.rainFx.update(0, this.camera.position, 0);
   }
@@ -205,8 +208,10 @@ export class Game {
     this.vehicles = this.traffic.list;
     this.civs = this.crowd;
 
-    this.handleActions();
+    if (this.fpv) this.updateFpv(dt); else this.handleActions();
+    this.updatePara(dt);
     P.update(dt, G);
+    if (T.collared) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
     if (this.M.tutorial && this.tutStep < 3) T.anim(dt, G); else T.update(dt, G);
     this.traffic.jam = this.stars >= 4 ? 1 : 0;
     this.traffic.maintain(P.x, P.z, (this.quality.low ? 14 : 22) * (this.env.night ? 0.35 : this.env.tod === 'dusk' ? 0.6 : 1));
@@ -278,7 +283,7 @@ export class Game {
   }
   action() {
     const P = this.player, T = this.tiger, d = Math.hypot(T.x - P.x, T.z - P.z);
-    if (d < 8 && !P.vehicle) this.throwNet(d);
+    if (d < 12 && !P.vehicle) this.throwNet(d); // net launcher: 12 m
     else this.dropBait();
   }
   nearestVehicle(r) {
@@ -301,20 +306,89 @@ export class Game {
     }
   }
 
+  // ---------- Air tools: parachute and personal recon drone ----------
+  startPara() {
+    const P = this.player;
+    if (P.vehicle) P.exit();
+    P.para = { alt: 0, lift: 2.5, yaw: P.yaw }; sfx.drone();
+    this.say('boss', '🚁 Heli lift! 90 metre-la vidaporaanga. Stick-la steer pannu, mella iranguu.');
+  }
+  updatePara(dt) {
+    const P = this.player, p = P.para; if (!p) return;
+    if (p.lift > 0) { p.lift -= dt; p.alt = Math.min(90, p.alt + dt * 38); }
+    else {
+      p.yaw -= input.move.x * dt * 1.3;
+      const sp = 9 + Math.max(0, input.move.y) * 4;
+      P.x += Math.sin(p.yaw) * sp * dt; P.z += Math.cos(p.yaw) * sp * dt;
+      p.alt -= dt * (input.move.y < -0.3 ? 1.6 : 3.2);          // pull back to float longer
+      const H = MAP.half - 10; P.x = clamp(P.x, -H, H); P.z = clamp(P.z, -H, H);
+    }
+    P.yaw = p.yaw; P.speed = 0;
+    P.mesh.position.set(P.x, p.alt, P.z); P.mesh.rotation.y = p.yaw;
+    if (!this.canopy) {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshLambertMaterial({ color: 0xff7a1a, side: THREE.DoubleSide }));
+      c.scale.y = 0.45; c.position.y = 6; const lines = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 0.2, 4.4, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x333333, wireframe: true }));
+      lines.position.y = 3.6; this.canopy = new THREE.Group(); this.canopy.add(c, lines); P.mesh.add(this.canopy);
+    }
+    if (p.lift <= 0 && p.alt <= 0.2) {
+      if (inLake(P.x, P.z, 1)) { P.x += Math.sin(p.yaw) * 30; P.z += Math.cos(p.yaw) * 30; }
+      const c = collide(P.x, P.z, 0.6, {}); P.x = c.x; P.z = c.z;
+      P.para = null; P.mesh.remove(this.canopy); this.canopy = null; P.mesh.position.y = 0; sfx.hit();
+      this.hint('🪂 Landed. Quiet now.');
+    }
+  }
+  startFpv() {
+    const P = this.player;
+    if (P.vehicle) return this.hint('Irangi drone vidu (get out of the vehicle).');
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.7), new THREE.MeshLambertMaterial({ color: 0xf2c200 })));
+    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0xaaccff, transparent: true, opacity: 0.5 })); r.position.set(x, 0.12, z); g.add(r); }
+    this.scene.add(g);
+    this.fpv = { x: P.x, z: P.z, alt: 3, yaw: P.yaw, bat: 60, mesh: g, seen: false };
+    P.sneak = true; sfx.drone();
+    this.hint('🚁 Recon drone up. Stick = fly · DART = drop bait · ENTER/8 = come back. 60 s battery.');
+  }
+  updateFpv(dt) {
+    const f = this.fpv, P = this.player, T = this.tiger;
+    f.bat -= dt; f.alt = Math.min(22, f.alt + dt * 8);
+    const mv = input.move, sp = 14;
+    f.yaw = this.camYaw;
+    const fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);
+    f.x += (fx * mv.y - fz * mv.x) * sp * dt; f.z += (fz * mv.y + fx * mv.x) * sp * dt; // forward·y + right·x, right = (-fz, fx)
+    // keep it within radio range of the ranger
+    const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz); if (d > 450) { f.x = P.x + dx / d * 450; f.z = P.z + dz / d * 450; }
+    f.mesh.position.set(f.x, f.alt + Math.sin(this.time * 3) * 0.2, f.z); f.mesh.rotation.y = f.yaw; f.mesh.children.slice(1).forEach(r => r.rotation.y += 0.9);
+    // Camera eye: zoom lens in the day, thermal at night sees through canopy.
+    const td = Math.hypot(T.x - f.x, T.z - f.z), canSee = td < 45 && (this.env.night || world.coverAt(T.x, T.z) < 0.6);
+    if (canSee) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' }; if (!f.seen) { f.seen = true; sfx.ping(); this.say('boss', '🚁 Un drone camera-la Raja theriyuraan! Map-la mark pannitten.'); } }
+    if (td < 12 && f.alt < 14) T.panic = Math.min(100, T.panic + dt * 10);   // a low drone spooks him
+    if (consume('fire')) {
+      if (P.baits > 0) { P.baits--; this.placeBait(f.x, f.z); this.hint('🍖 Bait dropped from the drone.'); } else this.hint('No bait left.');
+    }
+    if (consume('enter') || consume('tool:fpv') || f.bat <= 0) {
+      this.scene.remove(f.mesh); this.fpv = null; P.sneak = false;
+      this.hint(f.bat <= 0 ? '🔋 Drone battery over. Back to the ranger.' : '🚁 Drone back.');
+    }
+    input.move.x = 0; input.move.y = 0; // the ranger holds still while flying
+  }
+
   // ---------- Weapons ----------
   reload() {
     const P = this.player;
     if (P.reloadT > 0 || P.mag === 6 || P.reserve === 0) return;
     P.reloadT = 2.2; sfx.reload();
   }
-  fireDart() {
+  fireDart(tracker = false) {
     const P = this.player, T = this.tiger;
-    if (P.knockT > 0 || this.fireCD > 0) return;
+    if (P.knockT > 0 || this.fireCD > 0 || P.para) return false;
     this.fireCD = 0.25;
-    if (P.vehicle && (P.vehicle.kind === 'bike' || P.vehicle.kind.includes('bus'))) return this.hint('Bike/bus-la irundhu shoot panna mudiyaadhu. Irangu!');
-    if (P.reloadT > 0) return this.hint('Reloading…');
-    if (P.mag <= 0) { if (P.reserve > 0) { this.reload(); return this.hint('Reloading…'); } return this.hint('Darts theernthuduchu! Net or bait use pannu.'); }
-    P.mag--; this.stats.darts++; sfx.dart();
+    if (P.vehicle && (P.vehicle.kind === 'bike' || P.vehicle.kind.includes('bus'))) { this.hint('Bike/bus-la irundhu shoot panna mudiyaadhu. Irangu!'); return false; }
+    if (!tracker) {
+      if (P.reloadT > 0) { this.hint('Reloading…'); return false; }
+      if (P.mag <= 0) { if (P.reserve > 0) { this.reload(); this.hint('Reloading…'); return false; } this.hint('Darts theernthuduchu! Net or bait use pannu.'); return false; }
+      P.mag--; this.stats.darts++;
+    }
+    sfx.dart();
     // Auto-aim: generous cone towards the tiger, from the camera's heading.
     const dx = T.x - P.x, dz = T.z - P.z, dist = Math.hypot(dx, dz);
     const aimRef = P.vehicle ? this.camYaw : (input.move.x || input.move.y ? P.yaw : this.camYaw);
@@ -345,6 +419,9 @@ export class Game {
         civ.state = 'dozing'; civ.t = 0; this.stats.civHits++; this.addPanic(20, 'civhit'); sfx.hit();
         this.say('reporter', 'BREAKING: Officer darts uncle! Uncle: "Nalla thookam vandhuchu."');
         if (this.M.maxCivHits && this.stats.civHits >= this.M.maxCivHits) this.fail('Too many civilians got sleepy darts. Operation suspended!');
+      } else if (hitTiger && tracker) {
+        T.collared = true; sfx.success(); this.hud.hitMarker();
+        this.say('boss', '📡 Collar dart hit! Raja ippo map-la live-aa theriyuvaan. Super, Vetri!');
       } else if (hitTiger) {
         const d = T.dart(dist, this.env, this);
         if (d === 0) { this.hint('💦 Water-la dart vela seyyadhu! Bait vechu karaikku kootitu vaa.'); sfx.miss(); return; }
@@ -352,6 +429,7 @@ export class Game {
         if (T.dose < 1) this.hint(`Hit! Dose ${Math.round(T.dose * 100)}%`);
       } else { sfx.miss(); if (inCone && dist <= 25) this.hint('Miss! Nearer-aa po, or wait till he slows.'); else if (dist > 25 && dist < 50) this.hint('Too far! Dart range 25 m.'); }
     });
+    return true;
     if (P.mag === 0 && P.reserve > 0) this.autoReloadT = 0.35;
   }
   spawnDart(ax, az, bx, bz, onHit) {
@@ -616,6 +694,17 @@ export class Game {
   updateCamera(dt) {
     const P = this.player, v = P.vehicle;
     if (input.look) { this.camYaw += input.look; this.lookIdle = 0; } else this.lookIdle += dt;
+    if (this.fpv || P.para) { // drone eye or parachute chase cam
+      const f = this.fpv, x = f ? f.x : P.x, z = f ? f.z : P.z, y = f ? f.alt : P.para.alt, yaw = f ? this.camYaw : P.para.yaw;
+      if (!f) this.camYaw += angDiff(this.camYaw, yaw) * Math.min(1, dt * 3);
+      const back = f ? 10 : 14, up = f ? 9 : 6;
+      const k = Math.min(1, dt * 6);
+      this.camera.position.x += (x - Math.sin(this.camYaw) * back - this.camera.position.x) * k;
+      this.camera.position.z += (z - Math.cos(this.camYaw) * back - this.camera.position.z) * k;
+      this.camera.position.y += (y + up - this.camera.position.y) * k;
+      this.camera.lookAt(x + Math.sin(this.camYaw) * (f ? 14 : 6), f ? 0 : y - 4, z + Math.cos(this.camYaw) * (f ? 14 : 6));
+      return;
+    }
     const followYaw = v ? (v.speed < -0.5 ? v.yaw + Math.PI : v.yaw) : P.yaw;
     const moving = v ? Math.abs(v.speed) > 1 : P.speed > 1;
     if (this.lookIdle > (v ? 0.6 : 1.2) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : 1.4));
