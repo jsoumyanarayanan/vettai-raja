@@ -38,6 +38,11 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - 💨 **Smoke grenade** (key 0): guards and cameras can't see into it for about 14 s.
 - Nets now reach 12 m. Supply crates carry the new gear. Cordon Breaker gives an extra parachute and smoke.
 
+## v5: momentum, relevant chatter, lockdown streets
+- **Momentum running:** Vetri starts at a walk and builds to a run over about 2 s. Holding sprint takes him to a full 9 m/s after about 3.5 s. Hard turns and stops bleed the momentum, and braking is quicker than speeding up.
+- **Chatter that fits:** no ambient line repeats in a run, and categories cycle through shuffled bags (also across restarts). Tips come from the control room, residents on terraces, camera traps, CRPF posts and watchmen, and they name where Raja actually is. Tea-stall talk plays only at the stall, auto talk only in an auto, and fake forwards only once panic rises. Field hints explain his real behaviour. Loudspeaker and radio calls are spaced 45–75 s apart.
+- **Lockdown streets:** no civilian traffic. Only police cars, forest jeeps, vet units and CRPF trucks patrol. Residents stay indoors near the zoo and forest, with a few in town. M3 becomes "GST Road Lockdown" and M4 "Empty Terminus".
+
 ## Develop
 ```bash
 npm install

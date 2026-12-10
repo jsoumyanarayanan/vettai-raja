@@ -26,7 +26,8 @@ export class Crowd {
         const nx = (bz - az) / L, nz = -(bx - ax) / L;
         for (let k = 0; k < n; k++) for (const s of [1, -1]) {
           const t = (k + 0.5) / n, x = ax + (bx - ax) * t + nx * s * (r.width / 2 + 2), z = az + (bz - az) * t + nz * s * (r.width / 2 + 2);
-          if (!inZoo(x, z) && !inLake(x, z, 2)) this.spots.push({ x, z, yaw: Math.atan2(bx - ax, bz - az) + (s > 0 ? 0 : Math.PI) });
+          const nearZoo = [[0, 0], [180, 0], [-180, 0], [0, 180], [0, -180]].some(([ox, oz]) => inZoo(x + ox, z + oz)); // lockdown: nobody near the zoo or forest
+          if (!nearZoo && !inLake(x, z, 2)) this.spots.push({ x, z, yaw: Math.atan2(bx - ax, bz - az) + (s > 0 ? 0 : Math.PI) });
         }
       }
     }

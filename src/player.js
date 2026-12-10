@@ -41,15 +41,21 @@ export class Player {
     let target = 0;
     if (mag > 0.1) {
       const sprint = inp.sprint; // Vetri never runs out of energy
-      target = this.sneak ? 1.7 * mag : sprint ? 7 : mag > 0.6 ? 4.5 : 2;
+      // Momentum: start at a walk, build to a run, and only reach a full sprint after a couple of seconds.
+      this.runT = (this.runT || 0) + dt;
+      const ramp = Math.min(1, this.runT / 2.2), e = ramp * ramp * (3 - 2 * ramp);
+      const sprintRamp = Math.min(1, Math.max(0, (this.runT - 1.5) / 2));
+      target = this.sneak ? 1.7 * mag : mag > 0.6 ? 1.8 + e * 3.7 + (sprint ? sprintRamp * 3.5 : 0) : 1.8 * Math.max(0.5, mag / 0.6);
       // Camera-relative movement.
       const camYaw = G.camYaw;
       const want = camYaw + Math.atan2(-mv.x, mv.y); // camYaw = camera forward heading
+      if (Math.abs(angDiff(this.moveYaw ?? want, want)) > 2) this.runT *= 0.4; // a hard turn costs momentum
       if (this.aimT <= 0) this.yaw += clamp(angDiff(this.yaw, want), -10 * dt, 10 * dt);
       this.moveYaw = want;
     }
     if (this.aimT > 0) this.yaw += angDiff(this.yaw, this.aimYaw) * Math.min(1, dt * 18);
-    this.speed += clamp(target - this.speed, -25 * dt, 18 * dt);
+    if (mag <= 0.1 || this.knockT > 0) this.runT = 0;
+    this.speed += clamp(target - this.speed, -12 * dt, 3.2 * dt); // gradual acceleration, quicker braking
     if (this.speed > 0.05) {
       const my = mag > 0.1 ? this.moveYaw : this.yaw;
       const nx = this.x + Math.sin(my) * this.speed * dt, nz = this.z + Math.cos(my) * this.speed * dt;

@@ -4,9 +4,10 @@ import { makeVehicle, makeVehicleBaked, VEHICLES } from './models.js';
 import { buildLanes, laneSample, collide, inLake } from './world.js';
 import { clamp, angDiff } from './util.js';
 
-const LEN = { auto: 2.6, bike: 1.8, car: 4.2, jeep: 4.0, bus: 10.5, bigbus: 10.5 };
-const RAD = { auto: 1.0, bike: 0.6, car: 1.1, jeep: 1.2, bus: 1.5, bigbus: 1.5 };
-const TRAFFIC_MIX = ['auto', 'auto', 'auto', 'bike', 'bike', 'car', 'car', 'car', 'bus', 'bigbus'];
+const LEN = { auto: 2.6, bike: 1.8, car: 4.2, jeep: 4.0, bus: 10.5, bigbus: 10.5, police: 4.2, vet: 4.2, crpf: 7 };
+const RAD = { auto: 1.0, bike: 0.6, car: 1.1, jeep: 1.2, bus: 1.5, bigbus: 1.5, police: 1.1, vet: 1.1, crpf: 1.4 };
+// Lockdown: only the operation's own vehicles are on the road.
+const TRAFFIC_MIX = ['jeep', 'jeep', 'police', 'police', 'crpf', 'vet'];
 const CAR_COLS = [0xf5f5f5, 0xd0d0d0, 0x2c3e50, 0xb22222, 0xf2c200, 0x2a6ebd];
 const tmp = { x: 0, z: 0, hit: false, nx: 0, nz: 0 }, LS1 = {}, LS2 = {};
 
@@ -53,9 +54,9 @@ export class Traffic {
       if (d < minD || d > maxD) continue;
       if (this.list.some(v => Math.hypot(v.x - p.x, v.z - p.z) < 14)) continue;
       let kind = TRAFFIC_MIX[Math.floor(Math.random() * TRAFFIC_MIX.length)];
-      if (lane.road.kind === 'local' && (kind === 'bus' || kind === 'bigbus')) kind = 'auto';
+      if (lane.road.kind === 'local' && kind === 'crpf') kind = 'jeep';
       const v = new Vehicle(this.scene, kind, p.x, p.z, p.yaw, { color: CAR_COLS[Math.floor(Math.random() * CAR_COLS.length)] });
-      v.ai = 'traffic'; v.lane = lane; v.s = s; v.cruise = (kind === 'bus' || kind === 'bigbus' ? 10 : kind === 'bike' ? 14 : 12) * (0.85 + Math.random() * 0.3);
+      v.ai = 'traffic'; v.lane = lane; v.s = s; v.cruise = (kind === 'crpf' ? 8 : 10) * (0.85 + Math.random() * 0.3); // patrol pace
       v.speed = v.cruise * 0.6; this.list.push(v); return v;
     }
     return null;

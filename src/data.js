@@ -119,6 +119,21 @@ export const DIALOGUE = {
     'Machan, reel edu, reel edu! Puli + officer collab!',
     'Passengers kindly note, tiger is not allowed on platform number two.',
   ],
+  start: [
+    'Vetri, ellarum thedi thedi tired. Nee dhaan ippo. Mella, kavanama.',
+    'Day after day, cage kaali. Avan pazhakkam unakku dhaan theriyum. Po.',
+    'Roads ellaam kaali. Police, CRPF mattum dhaan. Nee mattum dhaan avana pidikkura chance.',
+    'Avan pasiyila, thaagathula, kaal valiyila irukkaan. Bayamuruthaadha, mella neragu.',
+    'Court order: uyiroda pidikkanum. Dart, net, porumai. Adhu dhaan namma tools.',
+  ],
+  hint: [
+    'Pugmarks follow pannu. Fresh-aa irundha orange, pazhasu-na brown.',
+    'Avanukku kaal adi pattirukku. Romba dhooram oda maattaan, nizhal-la padutthiruppaan.',
+    'Thaagam vandha lake pakkam varuvaan. Thanni kitta wait pannu.',
+    'Pasi adhigamaana bait-ku varuvaan. Bait vechu thalli nillu.',
+    'Drone vidu, illa tracker dart podu. Kannu mattum podhaadhu.',
+    'Madhiyam veyil-la adarndha pudhar-la thoonguvaan. Mella po.',
+  ],
   trip: ['Aiyo, odum podhu slipper pochu!', 'Kaai-kari bag ellaam keezha! Naan OK sir.', 'Puli illa sir, naan dhaan vazhukki vizhunden!'],
   raja: [
     'Naan summa walk ponen. Ellarum ivlo drama-va?',
@@ -134,6 +149,9 @@ export const DIALOGUE = {
     jeep: 'Ranger jeep ready. Beacon ON!',
     bus: 'Conductor: "Sir, bus-a eduthuteenga-naa depot-la naan enna solradhu?!"',
     bigbus: 'Driver: "Sir, idhu Madurai bus, Vandalur illa! Passengers-ku yaar badhil solradhu?"',
+    police: 'Constable: "Ranger-aa sir? Seri, vandi edunga. Beacon on pannunga!"',
+    vet: 'Vet: "Darts, ketamine kit pin seat-la irukku. Paathu ottunga!"',
+    crpf: 'CRPF jawan: "Sir, truck heavy. Slow-aa thirumbunga."',
   },
 };
 
@@ -163,8 +181,8 @@ export const MISSIONS = [
   { id: 'P', title: 'Day One, Da', area: 'Zoo Gate', brief: 'Training day. Raja is half asleep near the gate. Learn to track, dart and net.', player: at('gate', -30, 5), tiger: at('gate', 60, -40), time: 'noon', rain: 0, timer: 300, tutorial: true, dose0: 0.68, panic: false, traffic: 0.3 },
   { id: 'M1', title: 'Gate Open, Puli Out', area: 'Zoo → Reserve Forest', brief: 'Raja kanavula vadai paathu thookathula nadandhu poyitaan. Find him in the scrub. Use the drone.', player: at('gate', -15, 10), tiger: at('enclosure', 10, 60), time: 'dusk', rain: 0, timer: 360, traffic: 0.6 },
   { id: 'M2', title: 'Otteri Swim Club', area: 'Otteri Lake', brief: 'Raja is cooling off in Otteri. Bait him to the bank and dart him there.', player: at('lake', -110, 80), tiger: at('lake', 10, 0), time: 'dawn', rain: 0, timer: 360, swim: true, traffic: 0.5 },
-  { id: 'M3', title: 'GST Road Rush Hour', area: 'GST Road + Station', brief: 'Raja is on GST Road at peak hour. Grab an auto, keep panic under 3 stars.', player: at('gate', -80, -120), tiger: at('junction', -5, 100), time: 'noon', rain: 0, timer: 360, traffic: 2, train: true, startVehicle: 'auto' },
-  { id: 'M4', title: 'Last Bus to KCBT', area: 'Kilambakkam Bus Terminus', brief: 'Raja is hiding between the bus bays. Huge crowd. Every miss is risky.', player: at('kcbt', 180, -90), tiger: at('kcbt', -10, 10), time: 'dusk', rain: 0, timer: 360, crowd: 2.2, maxCivHits: 3, traffic: 1.2 },
+  { id: 'M3', title: 'GST Road Lockdown', area: 'GST Road + Station', brief: 'GST Road is sealed and empty. Raja crossed it near the station. Only police and CRPF vehicles move. A stranded auto is your ride.', player: at('gate', -80, -120), tiger: at('junction', -5, 100), time: 'noon', rain: 0, timer: 360, traffic: 2, train: true, startVehicle: 'auto' },
+  { id: 'M4', title: 'Empty Terminus', area: 'Kilambakkam Bus Terminus', brief: 'Services are suspended and KCBT is nearly empty. Raja is hiding between the parked buses, near a few stranded passengers. Every miss is risky.', player: at('kcbt', 180, -90), tiger: at('kcbt', -10, 10), time: 'dusk', rain: 0, timer: 360, crowd: 1, maxCivHits: 3, traffic: 0.5 },
   { id: 'M5', title: 'Monsoon Night Hunt', area: 'Kelambakkam Rd + Forest', brief: 'Heavy rain, no drone. Follow pugmarks with your torch. Lightning helps.', player: at('junction', 185, -40), tiger: at('enclosure', -50, -200), time: 'night', rain: 1, timer: 420, noDrone: true, traffic: 0.4, startVehicle: 'jeep' },
   { id: 'M6', title: 'ORR Final Chase', area: 'ORR → Perungalathur', brief: 'Raja is heading for Perungalathur. Stop him before he crosses the city edge.', player: at('junction', -135, 20), tiger: at('junction', -315, -70), time: 'noon', rain: 0, timer: 360, escape: at('perungalathur', 0, -20), reporterStart: true, traffic: 1.2, startVehicle: 'bus' },
   { id: 'M7', title: 'Cordon Breaker', area: 'Zoo perimeter · night', brief: "HQ took you off the case and sealed the zoo: police checkpoints, searchlight towers, CCTV and thermal drones all round the wall. Raja is stressed and you know his habits. Slip through the cordon unseen, get into tiger territory and bring him in quietly. (Game only: in real life never cross a police or forest cordon.)", player: at('crescent', 0, 0), tiger: at('enclosure', 0, 0), time: 'night', rain: 0, timer: 600, cordon: true, noDrone: true, traffic: 0.3 },

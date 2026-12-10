@@ -56,7 +56,7 @@ export class Tiger {
 
     // Dose decays once 10 s pass without a hit.
     if (this.state !== 'drowsy' && G.time - this.lastHit > 10) this.dose = Math.max(0, this.dose - 0.04 * dt);
-    if (this.dose >= 1 && this.state !== 'drowsy') { this.setState('drowsy'); this.drowsyT = 0; G.say('boss', 'Avan thoonguraan! NET podu, 20 second dhaan!'); }
+    if (this.dose >= 1 && this.state !== 'drowsy') { this.setState('drowsy'); this.drowsyT = 0; G.say('boss', 'Avan thoonguraan! NET podu, 20 second dhaan!', true); }
 
     // Senses.
     const coverHere = world.coverAt(px, pz);
@@ -150,7 +150,7 @@ export class Tiger {
       desiredSpeed = this.drowsyT < 8 ? SPEED.drowsy : 0;
       if (desiredSpeed && (!this.target || Math.hypot(this.target.x - this.x, this.target.z - this.z) < 3)) this.target = { x: this.x + (Math.random() - 0.5) * 20, z: this.z + (Math.random() - 0.5) * 20 };
       if (this.target) { tx = this.target.x; tz = this.target.z; }
-      if (this.drowsyT > 20) { this.dose = 0.4; this.panic = Math.min(100, this.panic + 30); this.setState('flee'); G.say('boss', 'Muzhichittaan! Net podala-ye da!'); }
+      if (this.drowsyT > 20) { this.dose = 0.4; this.panic = Math.min(100, this.panic + 30); this.setState('flee'); G.say('boss', 'Muzhichittaan! Net podala-ye da!', true); }
     }
     this.roarT -= dt;
 

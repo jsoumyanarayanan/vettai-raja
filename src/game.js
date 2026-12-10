@@ -39,7 +39,7 @@ export class Game {
     this.pugs = makePugPool(scene, 140);
     this.markers = makeMarkers(scene);
     this.rainFx = makeRain(scene, quality.low ? 900 : 1500);
-    this.kit = new Kit(scene);
+    this.kit = new Kit(scene); this.bags = {};
     this.camYaw = Math.PI / 2; this.camPitch = 0.32; this.lookIdle = 0;
     this.tmpV = new THREE.Vector3();
   }
@@ -55,7 +55,7 @@ export class Game {
     const rnd = mulberry32(cfg.seed || 7);
     this.rnd = rnd;
     this.time = 0; this.timeLeft = M.timer; this.over = false; this.result = null;
-    this.events = []; this.baits = []; this.roadblocks = []; this.hornAt = null;
+    this.events = []; this.baits = []; this.roadblocks = []; this.hornAt = null; this.saidAt = new Map(); // bags persist across runs so restarts keep cycling fresh lines
     this.panic = 0; this.peakPanic = 0; this.fiveStarT = 0; this.lastSightingT = -99; this.stars = 0;
     this.stats = { darts: 0, hits: 0, knockdowns: 0, damage: 0, civHits: 0, usedBus: false, usedAuto: false, swim: false, place: null, vehiclesUsed: new Set() };
     this.env = { tod: M.time, night: M.time === 'night', rain: M.rain || 0, lightningT: 8 };
@@ -93,7 +93,7 @@ export class Game {
     }
     if (!this.crowd) this.crowd = new Crowd(this.scene, 60);
     this.crowd.list.forEach(c => { c.active = false; c.mesh.visible = false; });
-    this.crowd.target = 26;
+    this.crowd.target = M.crowd ? 8 : 4; // lockdown: residents mostly indoors
     this.reporter = null; if (M.reporterStart) this.spawnReporter();
     this.train = null; this.trainT = M.train ? 20 : 60 + rnd() * 60;
     this.tipT = 4; this.fwdT = 15; this.chatT = 6; this.unseenT = 0;
@@ -103,7 +103,7 @@ export class Game {
     this.hud.reset(M, this);
     this.hud.toast(M.tutorial ? 'Training: follow the steps' : M.brief, 5);
     setRain(this.env.rain);
-    this.say('boss', M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : `Vetri! ${this.tigerName}-a pidi, Twitter-la trending aagaama!`);
+    this.say('boss', M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : this.bag('start'));
     this.running = true; this.paused = false;
   }
 
@@ -162,20 +162,31 @@ export class Game {
   }
 
   // ---------- Helpers used by actors ----------
-  say(who, text) { this.hud.popup(who, text); if (who !== 'raja') sfx.ping(); }
+  // Lines never repeat within ~4 minutes; random picks cycle through a shuffled bag so nothing comes twice in a row.
+  say(who, text, force = false) {
+    if (!text) return;
+    const now = this.time || 0, last = this.saidAt.get(text);
+    if (last !== undefined && (!force || now - last < 30)) return; // ambient lines never repeat in a run; gameplay calls may, 30 s apart
+    this.saidAt.set(text, now); this.hud.popup(who, text); if (who !== 'raja') sfx.ping();
+  }
+  bag(cat, list = DIALOGUE[cat]) {
+    let b = this.bags[cat];
+    if (!b || !b.length) { b = this.bags[cat] = [...list].sort(() => Math.random() - 0.5); }
+    return b.pop();
+  }
   hint(text) { this.hud.toast(text, 2); }
   onRoadAt(x, z) { return onRoad(x, z); }
   addPanic(pct, why) {
     if (!this.M.tutorial) this.panic = clamp(this.panic + pct, 0, 100);
     if (why === 'sighting' || why === 'knockdown') this.lastSightingT = this.time;
-    if (why === 'knockdown') this.say('civ', pick(DIALOGUE.trip));
+    if (why === 'knockdown') this.say('civ', this.bag('trip'));
   }
   dropPug(x, z, yaw) { this.pugs.drop(x, z, yaw, this.time); }
   onRoar(t) { this.knownTiger = { x: t.x + (Math.random() - 0.5) * 20, z: t.z + (Math.random() - 0.5) * 20, t: this.time, kind: 'roar' }; this.hud.flashRoar(); }
   knockPlayer() {
     const P = this.player; if (P.vehicle || P.knockT > 0) return;
     P.knockT = 1.2; this.hud.hurt(); sfx.crash(); // never out of energy: a stumble, no health loss
-    this.say('boss', 'Vetri thadukki vizhundhutaan! Ezhundhiru da! Avan fake charge dhaan pannaan.');
+    this.say('boss', 'Vetri thadukki vizhundhutaan! Ezhundhiru da! Avan fake charge dhaan pannaan.', true);
   }
   vehicleCrash(v, rel) {
     if ((v._crashT || 0) > this.time) return; v._crashT = this.time + 0.6;
@@ -214,7 +225,7 @@ export class Game {
     if (T.collared) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
     if (this.M.tutorial && this.tutStep < 3) T.anim(dt, G); else T.update(dt, G);
     this.traffic.jam = this.stars >= 4 ? 1 : 0;
-    this.traffic.maintain(P.x, P.z, (this.quality.low ? 14 : 22) * (this.env.night ? 0.35 : this.env.tod === 'dusk' ? 0.6 : 1));
+    this.traffic.maintain(P.x, P.z, this.env.night ? 3 : 5); // lockdown: only police, CRPF and forest vehicles move
     this.traffic.update(dt, G);
     this.crowd.update(dt, G);
     this.separateFromVehicles();
@@ -491,7 +502,7 @@ export class Game {
     if (stars < 3 && this.roadblocks.length) { this.roadblocks.forEach(rb => { this.scene.remove(rb.mesh); removeCollider(rb.col); }); this.roadblocks = []; }
   }
   onStarsUp(s) {
-    if (s === 1) this.say('fwd', pick(DIALOGUE.fwd));
+    if (s === 1) this.say('fwd', this.bag('fwd'));
     if (s === 2 && !this.reporter) { this.spawnReporter(); sfx.news(); }
     if (s === 3) { this.spawnRoadblocks(); this.say('boss', 'Police roadblock pottaachu GST-la. Bus irundha udachitu po!'); }
     if (s === 4) this.say('reporter', 'LIVE: Vandalur full traffic jam! Makkal panic!');
@@ -510,7 +521,7 @@ export class Game {
   updateReporter(dt) {
     const R = this.reporter; if (!R) return;
     const d = Math.hypot(R.van.x - this.player.x, R.van.z - this.player.z);
-    R.lineT -= dt; if (d < 30 && R.lineT < 0) { R.lineT = 9 + Math.random() * 6; this.say('reporter', pick(DIALOGUE.reporter)); }
+    R.lineT -= dt; if (d < 30 && R.lineT < 0) { R.lineT = 9 + Math.random() * 6; this.say('reporter', this.bag('reporter')); }
     R.farT = d > 80 ? R.farT + dt : 0;
     const offroad = this.player.vehicle && !onRoad(this.player.x, this.player.z);
     if (R.farT > 8 || (offroad && d > 50 && this.stars < 2)) {
@@ -544,7 +555,7 @@ export class Game {
       this.scene.add(g);
       const dir = Math.random() < 0.5 ? 1 : -1;
       this.train = { mesh: g, s: dir > 0 ? 0 : 1, dir, stopT: 0 };
-      if (Math.hypot(this.player.x + 50, this.player.z + 380) < 200) this.say('civ', DIALOGUE.civ[4]);
+      { const st = at('station'); if (Math.hypot(this.player.x - st[0], this.player.z - st[1]) < 200) this.say('civ', DIALOGUE.civ[4]); }
       if (this.M.train) this.hint('🚆 EMU varudhu! Station-la koottam!');
     }
     if (!this.train) return;
@@ -600,16 +611,24 @@ export class Game {
     if ((this.unseenT > 25 || !this.firstTip) && this.tipT < 0 && !this.M.tutorial) {
       this.tipT = 35; this.firstTip = true;
       const place = placeName(T.x, T.z);
-      const who = pick(['tea', 'auto', 'civ']);
-      const lines = { tea: `Tea kadai Selvam: "Sir, ${place} pakkam puli ponadhu paathen!"`, auto: `Auto anna: "${place} side-la oru periya poonai sir!"`, civ: `Caller: "${place} kitta puli! Seekiram vaanga!"` };
-      this.say(who, lines[who]);
+      const opts = [
+        ['boss', `📻 Control room: "Resident call from ${place}. Something big moved behind the houses."`],
+        ['civ', `Resident (terrace): "Sir, ${place} pakkam oru periya nizhal pochu. Naanga veetukulla dhaan irukkom."`],
+        ['boss', `📻 "Camera trap near ${place} triggered. Image is blurry, check it."`],
+        ['boss', `📻 CRPF post: "Dogs barking non-stop near ${place}."`],
+        ['civ', `Night watchman: "${place} gate kitta pugmark maadhiri irukku sir!"`],
+      ];
+      const [who, line] = opts[this.bag('tips', opts.map((_, i) => i))];
+      this.say(who, line);
       this.knownTiger = { x: T.x + (Math.random() - 0.5) * 50, z: T.z + (Math.random() - 0.5) * 50, t: this.time, kind: 'tip' };
     }
-    if (this.stars >= 1 && this.fwdT < 0) { this.fwdT = 30; this.say('fwd', pick(DIALOGUE.fwd)); }
+    if (this.stars >= 1 && this.fwdT < 0) { this.fwdT = 60; this.say('fwd', this.bag('fwd')); }
     if (this.chatT < 0) {
       this.chatT = 22 + Math.random() * 15;
-      if (Math.hypot(this.player.x + 22, this.player.z - 28) < 40) this.say('tea', pick(DIALOGUE.tea));
-      else if (this.player.vehicle?.kind === 'auto') this.say('auto', pick(DIALOGUE.auto));
+      const tk = at('teakadai'), P = this.player;
+      if (Math.hypot(P.x - tk[0], P.z - tk[1]) < 40) this.say('tea', this.bag('tea'));
+      else if (P.vehicle?.kind === 'auto') this.say('auto', this.bag('auto'));
+      else if (this.unseenT > 40 && !this.cordon) this.say('boss', this.bag('hint'));
     }
   }
 
@@ -645,7 +664,7 @@ export class Game {
   capture() {
     const T = this.tiger;
     T.setState('captured'); this.over = true; this.win = true; this.cutT = 0; sfx.success();
-    this.say('raja', pick(DIALOGUE.raja));
+    this.say('raja', this.bag('raja'));
     // Cage drops around him.
     const cage = new THREE.Group();
     const barM = new THREE.MeshLambertMaterial({ color: 0x333333 });

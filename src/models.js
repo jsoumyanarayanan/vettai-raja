@@ -137,6 +137,9 @@ export const VEHICLES = {
   car: { name: 'Taxi', top: 25, accel: 8, handling: 2.1, hp: 90, mass: 1.3 },
   bus: { name: 'City Bus', top: 16, accel: 4, handling: 1.1, hp: 300, mass: 4 },
   bigbus: { name: 'Mofussil Bus', top: 18, accel: 4, handling: 1.0, hp: 300, mass: 4 },
+  police: { name: 'Police Car', top: 26, accel: 8, handling: 2.1, hp: 100, mass: 1.3 },
+  vet: { name: 'Vet Unit Van', top: 22, accel: 7, handling: 1.9, hp: 110, mass: 1.4 },
+  crpf: { name: 'CRPF Truck', top: 18, accel: 5, handling: 1.4, hp: 220, mass: 3 },
 };
 export function makeVehicle(kind, color) {
   const g = new THREE.Group(); const wheels = [];
@@ -165,6 +168,21 @@ export function makeVehicle(kind, color) {
     part(box(0.5, 0.25, 0.2), mat(0x2255ff, { emissive: 0x000055 }), 0.4, 2.15, -0.2, g);
     for (const [x, z] of [[-0.9, 1.2], [0.9, 1.2], [-0.9, -1.2], [0.9, -1.2]]) wheels.push(wheel(g, x, 0.45, z, 0.45, 0.35));
     part(cyl(0.45, 0.45, 0.3, 10), blk, 0, 1.0, -2.0, g).rotation.x = Math.PI / 2; // spare
+  } else if (kind === 'police' || kind === 'vet') {
+    const body = mat(0xf4f4f4), stripe = mat(kind === 'police' ? 0x1d3f8a : 0x1f7a45);
+    part(box(1.8, 0.75, 4.3), body, 0, 0.8, 0, g);
+    part(box(1.7, 0.6, 2.2), body, 0, 1.45, -0.3, g);
+    part(box(1.72, 0.45, 2.22), mat(0x223344), 0, 1.45, -0.3, g).scale.set(1.01, 0.8, 0.9);
+    part(box(1.84, 0.18, 4.32), stripe, 0, 0.85, 0, g);
+    part(box(0.45, 0.18, 0.3), mat(0xff2222, { emissive: 0x660000 }), -0.3, 1.85, -0.3, g); part(box(0.45, 0.18, 0.3), mat(0x2255ff, { emissive: 0x000066 }), 0.3, 1.85, -0.3, g);
+    for (const [x, z] of [[-0.88, 1.4], [0.88, 1.4], [-0.88, -1.4], [0.88, -1.4]]) wheels.push(wheel(g, x, 0.38, z, 0.38));
+  } else if (kind === 'crpf') {
+    const olive = mat(0x4b5320), canvas = mat(0x5f6a3a);
+    part(box(2.2, 1.6, 2.0), olive, 0, 1.4, 2.4, g);                    // cab
+    part(box(2.0, 0.6, 1.6), mat(0x223344), 0, 1.75, 2.5, g).scale.set(1.12, 0.6, 0.9);
+    part(box(2.3, 0.5, 4.6), olive, 0, 0.95, -0.9, g);                   // bed
+    part(box(2.3, 1.6, 4.6), canvas, 0, 2.0, -0.9, g);                   // canvas cover
+    for (const [x, z] of [[-1, 2.3], [1, 2.3], [-1, -1.6], [1, -1.6], [-1, -2.6], [1, -2.6]]) wheels.push(wheel(g, x, 0.5, z, 0.5, 0.35));
   } else if (kind === 'car') {
     const c = mat(color ?? 0xf5f5f5);
     part(box(1.75, 0.6, 4.0), c, 0, 0.7, 0, g);
