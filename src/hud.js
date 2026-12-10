@@ -10,14 +10,15 @@ import * as THREE from 'three';
 const $ = s => document.querySelector(s);
 const WHO = {
   boss: { name: 'Ranger Murugesan', icon: '👮', cls: 'call' },
-  auto: { name: 'Auto Anna', icon: '🛺', cls: 'wa' },
-  tea: { name: 'Selvam Tea Kadai', icon: '☕', cls: 'wa' },
+  auto: { name: 'Auto Anna', icon: '🛺', cls: 'sub' },
+  tea: { name: 'Selvam Tea Kadai', icon: '☕', cls: 'sub' },
   reporter: { name: 'Breaking Bala · PULI TV', icon: '🎤', cls: 'news' },
   fwd: { name: 'Vandalur Veterans 🙏 · ⚠️ FAKE FWD', icon: '📲', cls: 'wa' },
-  civ: { name: 'Public', icon: '🗣️', cls: 'wa' },
+  civ: { name: 'Public', icon: '🗣️', cls: 'sub' },
   raja: { name: 'Kutti Raja (thoughts)', icon: '🐯', cls: 'raja' },
 };
 const pv = new THREE.Vector3();
+const DART = '<svg viewBox="0 0 52 28"><path d="M2 12h30l6-6h4v16h-4l-6-6H2z M42 10h8v8h-8z"/></svg>';
 
 export class HUD {
   constructor() {
@@ -31,8 +32,9 @@ export class HUD {
     const tools = [...document.querySelectorAll('#toolbar .tool')];
     tools.forEach((b, i) => { const a = i / tools.length * Math.PI * 2 - Math.PI / 2; b.style.left = `calc(${Math.cos(a) * 118}px - 28px)`; b.style.top = `calc(${Math.sin(a) * 118}px - 28px)`; });
     this.bubbles = [];
+    for (const b of tools) for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => { $('#wheelLabel').textContent = b.getAttribute('aria-label') + ' · ' + (b.querySelector('i').textContent || 0); });
   }
-  wheel(on) { $('#toolbar').classList.toggle('open', on); $('#wheelBack').classList.toggle('hidden', !on); $('#btnTools').classList.toggle('on', on); }
+  wheel(on) { $('#wheelLabel').textContent = 'TOOLS'; $('#toolbar').classList.toggle('open', on); $('#wheelBack').classList.toggle('hidden', !on); $('#btnTools').classList.toggle('on', on); }
   intro(M, G) {
     const el = $('#intro'); if (!M) { el.classList.add('hidden'); return; }
     $('#introTop').textContent = M.id === 'HUNT' ? t('intro.top', { n: M.title.replace(/\D+/g, '') }) : M.title;
@@ -94,7 +96,8 @@ export class HUD {
     this.popT -= dt;
     if (this.popT <= 0 && this.queue.length) {
       const p = this.queue.shift(), w = WHO[p.who] || WHO.civ, el = $('#popup');
-      el.className = w.cls; el.innerHTML = `<b>${w.icon} ${w.name}</b><span></span>`; el.querySelector('span').textContent = p.text;
+      el.className = w.cls; el.innerHTML = w.cls === 'wa' || w.cls === 'news' ? `<b>${w.icon} ${w.name}</b><span></span>` : '<b></b><span></span>';
+      if (!el.firstChild.textContent) el.firstChild.textContent = w.name + ':'; el.querySelector('span').textContent = p.text;
       this.popT = 3.8;
     } else if (this.popT <= 0) $('#popup').className = 'hidden';
     if ((this.toastT -= dt) <= 0) $('#toast').className = 'hidden';
@@ -103,7 +106,7 @@ export class HUD {
     if (this.tick % 6 === 0) {
       $('#timer').textContent = fmtTime(G.timeLeft);
       $('#timer').classList.toggle('low', G.timeLeft < 60);
-      $('#ammo').textContent = `💉 ${P.mag}/${P.reserve}${P.reloadT > 0 ? ' ⟳' : ''}`;
+      $('#ammo').innerHTML = `${DART}<b>${P.mag}</b><small> / ${P.reserve}${P.reloadT > 0 ? ' ⟳' : ''}</small>`;
       $('#nets').textContent = `🕸️ ${P.nets}`; $('#baits').textContent = `🍖 ${P.baits}`;
       const stars = Math.min(5, Math.floor(G.panic / 20));
       if (stars !== this.lastStars) {
@@ -124,8 +127,8 @@ export class HUD {
       fire.textContent = t(fd > 15 && fd <= 25 ? 'hud.dartHalf' : 'hud.dart');
       if (G.ghost) { const g = $('#ghost'); g.classList.remove('hidden'); const used = G.M.timer - G.timeLeft; g.textContent = `vs ${G.ghost.by} ${fmtTime(G.ghost.t)}`; g.classList.toggle('behind', used > G.ghost.t); } else $('#ghost').classList.add('hidden');
       for (const [id, n] of Object.entries(P.kit)) { const b = document.querySelector(`[data-act="tool:${id}"] i`); if (b) b.textContent = n; }
-      const C = G.cordon, st = $('#stealth');
-      st.classList.toggle('hidden', !C); $('#btnSneak').classList.toggle('hidden', !!P.vehicle); $('#btnSneak').classList.toggle('on', !!P.sneak);
+      const C = G.cordon, st = $('#sEye');
+      st.classList.toggle('off', !C); $('#btnSneak').classList.toggle('hidden', !!P.vehicle); $('#btnSneak').classList.toggle('on', !!P.sneak);
       if (C) { const a = C.alert; $('#stealthTxt').textContent = a < 15 ? (P.sneak ? '🤫 Hidden · sneaking' : '👁 Hidden') : a < 60 ? '⚠️ Suspicious…' : '🚨 SPOTTED! Get to cover!'; $('#stealthBar').style.width = a + '%'; st.classList.toggle('seen', a >= 60); }
       $('#btnCall').classList.toggle('cd', G.kit.callCD > 0); $('#btnCall').classList.toggle('hidden', !!P.vehicle);
       $('#btnCall').lastChild.textContent = G.kit.callCD > 0 ? ` ${Math.ceil(G.kit.callCD)}` : '';
@@ -153,43 +156,54 @@ export class HUD {
       $('#btnGate').classList.toggle('hidden', !G.gateOffer); $('#btnGate').textContent = t('gate.btn');
       if (G.pip) $('#pipTxt').textContent = `● ${t('pip')} · ${Math.round(td)} m`;
     }
+    // Contextual status bars (GTA-style): each appears only when it matters.
     $('#dose').style.width = Math.round(T.dose * 100) + '%';
-    $('#dosebar').classList.toggle('full', T.dose >= 1);
+    $('#sDose').classList.toggle('full', T.dose >= 1);
+    $('#sDose').classList.toggle('off', !(T.dose > 0 || visible || Math.hypot(T.x - P.x, T.z - P.z) < 30));
+    $('#runBar').style.width = Math.min(100, P.speed / 9 * 100) + '%';
+    $('#sRun').classList.toggle('off', !!P.vehicle || P.speed < 2.5);
     this.updateBubbles(G, dt);
     if (this.tick % 2 === 0) this.drawMinimap(G);
     if (!$('#bigmapWrap').classList.contains('hidden') && this.tick % 10 === 0) this.drawBig();
   }
 
   drawMinimap(G) {
-    const c = this.mctx, W = this.mm.width, P = G.player;
+    // GTA-style rounded-rectangle radar, heading-up, pink GPS route, black player disc.
+    const c = this.mctx, W = this.mm.width, H = this.mm.height, P = G.player, R = W * 0.055;
     const S = MAP.half * 2, base = world.minimapBase, scale = base.width / S;
-    const view = 320; // metres across
-    c.save(); c.clearRect(0, 0, W, W);
-    c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 2, 0, 7); c.clip();
-    // Heading-up (like Maps navigation): rotate so the camera's forward points to the top.
+    const view = 420; // metres across the width
+    c.save(); c.clearRect(0, 0, W, H);
+    c.beginPath(); c.roundRect(2, 2, W - 4, H - 4, R); c.clip();
     const rot = Math.PI + G.camYaw;
-    c.fillStyle = '#6b7b45'; c.fillRect(0, 0, W, W);
-    c.translate(W / 2, W / 2); c.rotate(rot); c.translate(-W / 2, -W / 2);
-    const v2 = view * 1.5, sx = (P.x + MAP.half - v2 / 2) * scale, sz = (P.z + MAP.half - v2 / 2) * scale;
-    c.drawImage(base, sx, sz, v2 * scale, v2 * scale, -W / 4, -W / 4, W * 1.5, W * 1.5);
-    const toMM = (x, z) => [(x - P.x) / view * W + W / 2, (z - P.z) / view * W + W / 2];
+    c.fillStyle = '#4f5d3a'; c.fillRect(0, 0, W, H);
+    c.translate(W / 2, H / 2); c.rotate(rot); c.translate(-W / 2, -H / 2);
+    const D = Math.hypot(W, H), v2 = view * D / W, sx = (P.x + MAP.half - v2 / 2) * scale, sz = (P.z + MAP.half - v2 / 2) * scale;
+    c.globalAlpha = 0.92; c.drawImage(base, sx, sz, v2 * scale, v2 * scale, W / 2 - D / 2, H / 2 - D / 2, D, D); c.globalAlpha = 1;
+    const toMM = (x, z) => [(x - P.x) / view * W + W / 2, (z - P.z) / view * W + H / 2];
     const path = G.nav.minimapPath();
-    if (path) { c.lineCap = c.lineJoin = 'round'; for (const [w, col] of [[7, 'rgba(255,255,255,.9)'], [4, '#1a73e8']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); path.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke(); } }
+    if (path) { c.lineCap = c.lineJoin = 'round'; for (const [w, col] of [[W * 0.028, 'rgba(0,0,0,.35)'], [W * 0.018, '#ff3d8b']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); path.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke(); } }
     if (G.ghostRig) { const [gx, gy] = toMM(G.ghostPos.x, G.ghostPos.z); c.fillStyle = '#66ccff'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.arc(gx, gy, 4.5, 0, 7); c.fill(); c.stroke(); }
-    this.drawMarks(c, G, toMM, W / view, true);
-    // Player arrow.
-    c.translate(W / 2, W / 2); c.rotate(-(P.vehicle ? P.vehicle.yaw : P.yaw) + Math.PI);
-    c.fillStyle = '#3cff6a'; c.strokeStyle = '#000'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath(); c.fill(); c.stroke();
+    this.drawMarks(c, G, toMM, W / view, true, W / 260);
+    // Player: white arrow in a black disc.
+    const u = W / 260;
+    c.translate(W / 2, H / 2); c.fillStyle = 'rgba(0,0,0,.85)'; c.beginPath(); c.arc(0, 0, 11 * u, 0, 7); c.fill();
+    c.rotate(-(P.vehicle ? P.vehicle.yaw : P.yaw) + Math.PI);
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -8 * u); c.lineTo(6 * u, 6 * u); c.lineTo(0, 3 * u); c.lineTo(-6 * u, 6 * u); c.closePath(); c.fill();
     c.restore();
-    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 3; c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 2, 0, 7); c.stroke();
-    // North marker rides the rim.
-    const nAng = Math.atan2(-Math.cos(rot), Math.sin(rot)), r0 = W / 2 - 12; // map north (0,-1) after rotation
-    c.fillStyle = '#fff'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('N', W / 2 + Math.cos(nAng) * r0, W / 2 + Math.sin(nAng) * r0); c.textBaseline = 'alphabetic';
+    // Manhunt tint at 3+ panic stars, then the frame.
+    const stars = Math.floor(G.panic / 20);
+    if (stars >= 3) { c.save(); c.beginPath(); c.roundRect(2, 2, W - 4, H - 4, R); c.clip(); c.fillStyle = `rgba(255,40,90,${0.12 + 0.08 * Math.sin(G.time * 4)})`; c.fillRect(0, 0, W, H); c.restore(); }
+    c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 3 * u; c.beginPath(); c.roundRect(2, 2, W - 4, H - 4, R); c.stroke();
+    // North marker on the frame.
+    const nAng = Math.atan2(-Math.cos(rot), Math.sin(rot)), ux = Math.cos(nAng), uy = Math.sin(nAng);
+    const k = Math.min((W / 2 - 14 * u) / Math.abs(ux || 1e-6), (H / 2 - 14 * u) / Math.abs(uy || 1e-6));
+    c.fillStyle = 'rgba(0,0,0,.75)'; c.beginPath(); c.arc(W / 2 + ux * k, H / 2 + uy * k, 9 * u, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.font = `700 ${12 * u}px Oswald, system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('N', W / 2 + ux * k, H / 2 + uy * k + u); c.textBaseline = 'alphabetic';
   }
-  drawMarks(c, G, toMM, pxPerM, edge = false) {
+  drawMarks(c, G, toMM, pxPerM, edge = false, u = 1) {
     const T = G.tiger, K = G.knownTiger, now = G.time;
+    c.save(); if (u !== 1) { c.scale(u, u); const t0 = toMM; toMM = (x, z) => t0(x, z).map(v => v / u); pxPerM /= u; } // icons keep their on-screen size on the hi-dpi radar
     for (const rb of G.roadblocks) { const [x, y] = toMM(rb.x, rb.z); c.fillStyle = '#d62828'; c.fillRect(x - 5, y - 2, 10, 4); }
     if (G.reporter) { const [x, y] = toMM(G.reporter.van.x, G.reporter.van.z); c.font = '14px system-ui'; c.fillText('🎤', x - 7, y + 5); }
     for (const b of G.baits) if (!b.eaten) { const [x, y] = toMM(b.x, b.z); c.fillStyle = '#b03030'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); c.strokeStyle = 'rgba(176,48,48,0.4)'; c.beginPath(); c.arc(x, y, 40 * pxPerM, 0, 7); c.stroke(); }
@@ -207,14 +221,16 @@ export class HUD {
     }
     // Edge arrow toward the last known position when it is off the minimap.
     if (edge && K && now - K.t < 30) {
-      const [x, y] = toMM(K.x, K.z), W2 = this.mm.width / 2, dx = x - W2, dy = y - W2, d = Math.hypot(dx, dy);
-      if (d > W2 - 10) { const ux = dx / d, uy = dy / d, ax = W2 + ux * (W2 - 14), ay = W2 + uy * (W2 - 14);
+      const [x, y] = toMM(K.x, K.z), W2 = this.mm.width / 2 / u, H2 = this.mm.height / 2 / u, dx = x - W2, dy = y - H2, d = Math.hypot(dx, dy);
+      const ux = dx / (d || 1), uy = dy / (d || 1), lim = Math.min((W2 - 16) / Math.abs(ux || 1e-6), (H2 - 16) / Math.abs(uy || 1e-6));
+      if (d > lim) { const ax = W2 + ux * lim, ay = H2 + uy * lim;
         c.save(); c.translate(ax, ay); c.rotate(Math.atan2(uy, ux)); c.fillStyle = '#ff8c00'; c.strokeStyle = '#000'; c.lineWidth = 2;
         c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     }
     if (G.cordon) G.cordon.drawMarks(c, toMM, pxPerM, G.player);
     if (G.fpv) { const [x, y] = toMM(G.fpv.x, G.fpv.z); c.fillStyle = '#f2c200'; c.strokeStyle = '#000'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.stroke(); c.strokeStyle = 'rgba(242,194,0,0.5)'; c.beginPath(); c.arc(x, y, 45 * pxPerM, 0, 7); c.stroke(); }
     if (G.M.escape) { const [x, y] = toMM(G.M.escape[0], G.M.escape[1]); c.font = '16px system-ui'; c.fillText('🚫', x, y + 5); }
+    c.restore();
   }
   drawBig() {
     const G = this.G, c = this.bctx, W = this.big.width, S = MAP.half * 2;

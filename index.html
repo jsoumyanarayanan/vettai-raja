@@ -13,7 +13,7 @@
 <meta property="og:title" content="Kutti Raja Escape: daily puli rescue game">
 <meta property="og:description" content="Borrow autos, dodge Breaking Bala, keep panic low and get Kutti Raja home. Daily rescue, can you beat my time? (Game · fiction)">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600;700&family=Noto+Sans+Tamil:wght@600;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐯</text></svg>">
 <style>
 :root { --o: #e8862a; --o2: #ff9d3c; --ink: #141414; --panel: rgba(15, 15, 18, 0.62); --safe-b: env(safe-area-inset-bottom, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-l: env(safe-area-inset-left, 0px); }
@@ -160,6 +160,145 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes slam { 0% { opacity: 0; transform: translateX(-50%) scale(2); } 15% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+/* ============ HUD v7: GTA VI-style design language (original implementation, no Rockstar assets) ============
+   Contextual HUD: status bars fade in only when relevant; slim bars + icons top-left; stars, clock and ammo
+   top-right; rounded-rectangle minimap bottom-left (top-left on phones); pink GPS route; plain white text
+   prompts and subtitles; notification cards; segmented tool wheel; big condensed title cards. */
+:root { --pink: #ff3d8b; --purple: #9b6bff; --cash: #5fd37a; --hud-font: "Oswald", "Noto Sans Tamil", system-ui, sans-serif; --title-font: "Anton", "Oswald", "Noto Sans Tamil", system-ui, sans-serif; --glass: rgba(12,12,16,.55); }
+#hud, #controls { font-family: var(--hud-font); }
+#hud { text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.45); }
+/* Minimap: rounded rectangle, bottom-left */
+#minimap { left: calc(24px + var(--safe-l)); top: auto; bottom: calc(26px + var(--safe-b)); width: 260px; height: 160px; border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.55); }
+#navBanner { left: calc(32px + var(--safe-l)); top: auto; bottom: calc(32px + var(--safe-b)); background: var(--pink); border-radius: 8px; padding: 3px 10px 3px 6px; gap: 6px; max-width: 244px; box-shadow: 0 2px 8px rgba(0,0,0,.4); text-shadow: none; }
+#navArrow { font-size: 16px; } #navBanner > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; } #navDist { font-size: 15px; font-weight: 700; letter-spacing: .02em; } #navLabel { font-size: 11px; font-weight: 600; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
+#place { left: calc(26px + var(--safe-l)); top: auto; bottom: calc(194px + var(--safe-b)); background: none; padding: 0; font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; max-width: 280px; }
+#vehInfo { left: calc(26px + var(--safe-l)); bottom: calc(216px + var(--safe-b)); transform: none; font-size: 20px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: normal; max-width: 360px; line-height: 1.1; }
+/* Status stack: slim bars with icons, top-left, contextual */
+#status { position: absolute; left: calc(24px + var(--safe-l)); top: 22px; width: 230px; }
+.srow { display: flex; align-items: center; gap: 8px; height: 18px; margin-bottom: 6px; transition: opacity .35s, transform .35s; }
+.srow.off { opacity: 0; transform: translateX(-12px); height: 0; margin: 0; overflow: hidden; }
+.srow svg { width: 15px; height: 15px; flex: none; fill: #fff; filter: drop-shadow(0 1px 2px #000); }
+.sbar { position: relative; flex: 1; height: 7px; background: rgba(0,0,0,.45); border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+.sbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; transition: width .2s; }
+.sbar u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,.6); } .sbar u:nth-of-type(1) { left: 34%; } .sbar u:nth-of-type(2) { left: 68%; }
+#dose { background: var(--pink); } #sDose.full #dose { background: #3cff6a; animation: blink .4s infinite; }
+#stealthBar { background: var(--purple); } #sEye.seen #stealthBar { background: #ff3030; }
+#stealthTxt { font-size: 12px; font-weight: 600; white-space: nowrap; }
+#runBar { background: #f5f5f5; }
+#tstate { font-size: 13px; font-weight: 600; letter-spacing: .03em; margin-top: 2px; opacity: .95; }
+/* Top-right: stars, clock, ammo (no boxes) */
+#topc { left: auto; right: calc(24px + var(--safe-r)); top: 16px; transform: none; text-align: right; }
+#stars { font-size: 26px; letter-spacing: 3px; } #stars i { color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.55); }
+#stars i.on { color: #fff; -webkit-text-stroke: 0; text-shadow: 0 0 10px rgba(255,255,255,.7); }
+#panicLabel { display: none; } #panicLabel.alarm { display: block; color: #ff4060; font-size: 13px; letter-spacing: .12em; }
+#missionName { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+#topr { right: calc(24px + var(--safe-r)); top: 76px; background: none; padding: 0; border-radius: 0; }
+#timer { font-size: 34px; font-weight: 600; letter-spacing: .02em; line-height: 1; }
+#kit { font-size: 16px; font-weight: 600; gap: 14px; margin-top: 4px; align-items: center; }
+#ammo b { font-size: 22px; font-weight: 700; } #ammo small { font-size: 15px; opacity: .8; } #ammo svg { width: 26px; height: 14px; fill: #fff; vertical-align: -1px; margin-right: 6px; }
+#ghost { font-size: 13px; letter-spacing: .04em; }
+/* Raja-cam */
+#pip { left: auto; right: calc(24px + var(--safe-r)); top: 158px; width: 150px; height: 150px; border: 2px solid rgba(255,255,255,.85); border-radius: 12px; overflow: visible; }
+#pipTxt { color: #ff4060; font-size: 12px; letter-spacing: .06em; bottom: -20px; text-align: right; }
+/* Subtitles (spoken lines) bottom-centre; notifications (forwards, news) as cards */
+#popup { right: auto; left: 50%; top: auto; bottom: calc(74px + var(--safe-b)); transform: translateX(-50%); width: auto; max-width: min(720px, 70vw); background: none; color: #fff; box-shadow: none; padding: 0; border: 0 !important; text-align: center; font-size: 19px; font-weight: 500; line-height: 1.3; animation: subIn .25s ease-out; }
+#popup b { display: inline; font-size: 19px; margin: 0 6px 0 0; font-weight: 700; color: #ffd23f; }
+#popup.call b { color: #6ec1ff; } #popup.raja b { color: #ffb347; } #popup.raja { font-style: italic; background: none; }
+#popup.wa, #popup.news { left: auto; right: auto; transform: none; bottom: auto; top: 16px; left: 50%; translate: -50% 0; width: min(360px, 40vw); text-align: left; background: rgba(18,18,24,.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 14px; padding: 9px 12px; font-size: 14px; text-shadow: none; box-shadow: 0 8px 24px rgba(0,0,0,.5); animation: cardIn .3s ease-out; }
+#popup.wa b, #popup.news b { display: block; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--cash); margin-bottom: 2px; }
+#popup.news b { color: #ff5a5a; }
+/* Mission objective: plain text, bottom-centre */
+#objective { top: auto; bottom: calc(34px + var(--safe-b)); background: none; padding: 0; border-radius: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; max-width: 64vw; }
+/* Help box (hints) */
+#toast { left: calc(24px + var(--safe-l)); top: 132px; transform: none; text-align: left; background: rgba(0,0,0,.78); border-radius: 6px; padding: 10px 14px; font-size: 15px; font-weight: 500; max-width: 330px; text-shadow: none; }
+/* News ticker: lower third */
+#ticker { top: auto; bottom: 0; height: 22px; line-height: 22px; font-size: 12px; letter-spacing: .04em; background: rgba(193,18,31,.92); }
+/* Bubbles: dark speech tags */
+.bubble { background: rgba(16,16,20,.9); color: #fff; border: 0; box-shadow: 0 4px 12px rgba(0,0,0,.5); border-radius: 10px; font-weight: 500; font-family: var(--hud-font); text-shadow: none; }
+.bubble::after { border-top-color: rgba(16,16,20,.9); } .bubble.raja { background: rgba(60,30,0,.9); color: #ffcf8a; } .bubble.reporter, .bubble.tea { background: rgba(16,16,20,.9); }
+/* Title cards */
+#intro { align-items: flex-start; justify-content: flex-end; padding: 0 0 18vh 7vw; text-align: left; background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 60%); }
+#introTop { font-family: var(--hud-font); color: var(--pink); letter-spacing: .3em; font-size: 15px; }
+#introMain { font-family: var(--title-font); font-weight: 400; font-size: clamp(44px, 9vw, 96px); letter-spacing: .01em; background: linear-gradient(180deg, #fff 30%, #ffd1a6 70%, #ff7a59); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 0 rgba(0,0,0,.65)); }
+#introSub { font-family: var(--hud-font); font-weight: 500; font-size: 17px; }
+#introSkip { font-family: var(--hud-font); letter-spacing: .1em; text-transform: uppercase; }
+#slowmo { font-family: var(--title-font); font-weight: 400; color: #fff; letter-spacing: .02em; text-shadow: 0 0 18px rgba(60,255,106,.8), 0 4px 0 #000; }
+/* Tool wheel: segmented ring, slows time */
+#wheelBack { background: radial-gradient(circle, rgba(0,0,0,.15) 0, rgba(0,0,0,.65) 70%); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+#toolbar.open::before { content: ''; position: absolute; left: -172px; top: -172px; width: 344px; height: 344px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 18deg, rgba(255,255,255,.22) 0 .6deg, transparent .6deg 36deg), radial-gradient(circle, transparent 0 64px, rgba(12,12,16,.86) 65px 170px, transparent 171px);
+  -webkit-mask: radial-gradient(circle, transparent 0 64px, #000 65px 170px, transparent 171px); mask: radial-gradient(circle, transparent 0 64px, #000 65px 170px, transparent 171px); }
+#wheelLabel { position: absolute; left: -60px; top: -18px; width: 120px; text-align: center; font: 700 15px var(--hud-font); letter-spacing: .1em; text-transform: uppercase; pointer-events: none; line-height: 1.15; }
+#controls #toolbar .btn { width: 62px; height: 62px; border: 0; background: transparent; font-size: 28px; border-radius: 50%; flex-direction: column; }
+#controls #toolbar .btn:hover, #controls #toolbar .btn:focus-visible { background: rgba(255,255,255,.18); }
+#toolbar .btn i { background: none; color: #fff; font: 700 13px var(--hud-font); right: 0; bottom: 2px; text-shadow: 0 1px 2px #000; }
+/* Touch buttons: dark glass circles with a thin ring */
+#controls .btn { border: 2px solid rgba(255,255,255,.55); background: rgba(10,10,14,.38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: var(--hud-font); font-weight: 700; letter-spacing: .06em; font-size: 14px; }
+#controls .btn.down { background: rgba(255,255,255,.35); }
+#btnFire { border-color: rgba(255,80,96,.9); background: rgba(10,10,14,.38); font-size: 17px; }
+#btnFire.r1 { border-color: #3cff6a; background: rgba(20,80,40,.45); } #btnFire.r2 { border-color: #ffb03c; background: rgba(90,60,10,.45); } #btnFire.r0 { border-color: rgba(255,255,255,.35); background: rgba(10,10,14,.38); }
+#btnEnter { background: rgba(10,10,14,.38); border-color: rgba(110,193,255,.9); }
+#btnAct.hot { background: rgba(20,110,50,.7); border-color: #3cff6a; }
+#controls #btnGate { background: var(--pink); border: 0; font-size: 14px; letter-spacing: .04em; }
+#btnTools.on { background: rgba(255,255,255,.3); }
+#stick { border: 2px solid rgba(255,255,255,.4); background: rgba(0,0,0,.18); opacity: .16; } #stick.on { opacity: .9; } #knob { background: rgba(255,255,255,.7); } /* floating stick: appears under the thumb */
+/* Desktop: keyboard and mouse, so only the clickable extras stay on screen */
+body:not(.touch) #btnFire, body:not(.touch) #btnAct, body:not(.touch) #btnEnter, body:not(.touch) #btnDrone, body:not(.touch) #btnReload, body:not(.touch) #btnHorn, body:not(.touch) #btnCall, body:not(.touch) #btnSneak { display: none; }
+body:not(.touch) #btnMap { left: calc(292px + var(--safe-l)); top: auto; bottom: calc(26px + var(--safe-b)); transform: none; }
+body:not(.touch) #btnTools { left: calc(292px + var(--safe-l)); top: auto; bottom: calc(76px + var(--safe-b)); transform: none; }
+body:not(.touch) #btnPause { transform: none; right: calc(24px + var(--safe-r)); top: auto; bottom: 26px; }
+body:not(.touch) #controls #btnGate { left: calc(292px + var(--safe-l)); top: auto; bottom: calc(132px + var(--safe-b)); transform: none; }
+#keys { animation: keysOut .8s 15s forwards; left: auto; right: 74px; bottom: 26px; max-width: 520px; background: rgba(0,0,0,.45); font-family: var(--hud-font); font-size: 12px; letter-spacing: .02em; text-align: right; }
+/* Phones (landscape): minimap top-left, status under it, everything else kept clear of thumbs */
+body.touch #minimap { top: 10px; bottom: auto; left: calc(12px + var(--safe-l)); width: 208px; height: 128px; border-radius: 12px; }
+body.touch #navBanner { top: 112px; bottom: auto; left: calc(18px + var(--safe-l)); max-width: 196px; }
+body.touch #place { top: 146px; bottom: auto; left: calc(14px + var(--safe-l)); font-size: 13px; max-width: 210px; }
+body.touch #vehInfo { top: 162px; bottom: auto; left: calc(14px + var(--safe-l)); font-size: 14px; max-width: 300px; }
+body.touch #status { top: 186px; left: calc(14px + var(--safe-l)); width: 160px; }
+body.touch #tstate { font-size: 12px; }
+body.touch #btnMap { left: calc(228px + var(--safe-l)); top: 10px; width: 40px; height: 40px; }
+body.touch #btnTools { left: calc(228px + var(--safe-l)); top: 56px; width: 44px; height: 44px; }
+body.touch #controls #btnGate { left: calc(278px + var(--safe-l)); top: 12px; height: 36px; }
+body.touch #topc { top: 8px; right: calc(12px + var(--safe-r)); } body.touch #stars { font-size: 20px; } body.touch #missionName { font-size: 11px; }
+body.touch #topr { top: 48px; right: calc(12px + var(--safe-r)); } body.touch #timer { font-size: 26px; } body.touch #kit { font-size: 14px; gap: 10px; } body.touch #ammo b { font-size: 18px; }
+body.touch #btnPause { top: 96px; right: calc(12px + var(--safe-r)); } body.touch #btnReload { top: 96px; right: calc(58px + var(--safe-r)); }
+body.touch #pip { top: 104px; right: calc(108px + var(--safe-r)); width: 88px; height: 88px; } body.touch #pipTxt { font-size: 10px; }
+body.touch #popup { bottom: calc(64px + var(--safe-b)); max-width: 46vw; font-size: 15px; } body.touch #popup b { font-size: 15px; }
+body.touch #popup.wa, body.touch #popup.news { top: 8px; bottom: auto; width: min(300px, 38vw); font-size: 13px; }
+body.touch #objective { bottom: calc(26px + var(--safe-b)); max-width: 46vw; font-size: 14px; }
+body.touch #toast { left: 50%; transform: translateX(-50%); top: 120px; max-width: 46vw; font-size: 14px; }
+/* Screens: GTA-style menus and title bands */
+.screen { background: linear-gradient(115deg, rgba(10,6,20,.92) 0%, rgba(40,10,40,.78) 40%, rgba(255,80,110,.22) 75%, rgba(255,150,80,.18) 100%); }
+.card { background: rgba(10,10,14,.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.08); border-radius: 6px; font-family: var(--hud-font); }
+h1 { font-family: var(--title-font); font-weight: 400; letter-spacing: .01em; }
+h1 span { color: transparent; background: linear-gradient(90deg, #ff3d8b, #ff9a4d); -webkit-background-clip: text; background-clip: text; }
+.big { border-radius: 4px; font-family: var(--hud-font); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-align: left; padding: 13px 16px; background: #fff; color: #0b0b0f; transition: background .15s, color .15s, transform .15s; }
+.big.alt { background: rgba(255,255,255,.06); border: 0; border-left: 3px solid transparent; color: #fff; }
+.big.alt:hover, .big.alt:focus-visible { background: #fff; color: #0b0b0f; border-left-color: var(--pink); }
+.big:hover { transform: translateX(3px); }
+.big small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+#menu { align-items: flex-start; padding-left: max(5vw, 20px); }
+#menu .card { background: transparent; backdrop-filter: none; border: 0; width: min(440px, 92vw); }
+#menu h1 { text-align: left; font-size: clamp(46px, 9vw, 86px); line-height: .9; }
+#menu .ta { text-align: left; font-size: 15px; letter-spacing: .04em; }
+#menu .disc { text-align: left; }
+#btnHunt { background: linear-gradient(90deg, #ff3d8b, #ff8a4d); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.mission { border-radius: 4px; background: rgba(255,255,255,.05); border: 0; border-left: 3px solid transparent; font-family: var(--hud-font); }
+.mission:hover { border-left-color: var(--pink); background: rgba(255,255,255,.12); }
+#result { justify-content: flex-start; padding-top: 0; background: linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.8)); }
+#resBand { width: 100vw; margin: 7vh 0 14px; padding: 14px 0 12px; text-align: center; background: linear-gradient(90deg, transparent, rgba(0,0,0,.75) 25%, rgba(0,0,0,.75) 75%, transparent); animation: band .5s ease-out; }
+#resBig { font-family: var(--title-font); font-size: clamp(40px, 8vw, 78px); line-height: 1; letter-spacing: .02em; color: #ffd23f; text-shadow: 0 3px 0 #000; }
+#resBig.fail { color: #ff3b3b; }
+#resSmall { font-family: var(--hud-font); font-size: 17px; letter-spacing: .14em; text-transform: uppercase; margin-top: 6px; }
+#resTitle { font-family: var(--hud-font); font-weight: 700; font-size: 22px !important; letter-spacing: .04em; }
+#bigmap { border-radius: 10px; border: 0; box-shadow: 0 10px 40px rgba(0,0,0,.7); }
+.badge { border-radius: 6px; font-family: var(--hud-font); background: rgba(255,255,255,.06); border: 0; }
+@keyframes subIn { from { opacity: 0; } }
+@keyframes keysOut { to { opacity: 0; visibility: hidden; } }
+.row .big { font-size: 13px; letter-spacing: .03em; padding: 11px 12px; }
+#menu .card { width: min(520px, 92vw); }
+@keyframes cardIn { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes band { from { transform: scaleY(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } #tickerText { padding-left: 0; } }
 </style>
 </head>
@@ -167,13 +306,18 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
 <canvas id="c" aria-label="Game view"></canvas>
 <div id="ui">
   <div id="hud" class="hidden">
-    <canvas id="minimap" width="160" height="160"></canvas>
+    <canvas id="minimap" width="520" height="320"></canvas>
     <div id="place"></div>
+    <div id="status">
+      <div class="srow" id="sDose" title="Dose on Raja"><svg viewBox="0 0 24 24"><path d="M19 2l3 3-2 2-1-1-5 5 1 1-1 1-1-1-6 6H5v-2l6-6-1-1 1-1 1 1 5-5-1-1z"/></svg><div class="sbar"><i id="dose"></i><u></u><u></u></div></div>
+      <div class="srow off" id="sEye" title="Seen by the cordon"><svg viewBox="0 0 24 24"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z"/></svg><div class="sbar"><i id="stealthBar"></i></div><span id="stealthTxt"></span></div>
+      <div class="srow off" id="sRun" title="Sprint"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><div class="sbar"><i id="runBar"></i></div></div>
+      <div id="tstate"></div>
+    </div>
     <div id="topc"><div id="panicLabel">CITY PANIC</div><div id="stars"></div><div id="missionName"></div></div>
     <div id="topr"><div id="timer">0:00</div><div id="ghost" class="hidden"></div><div id="kit"><span id="ammo"></span><span id="nets"></span><span id="baits"></span></div></div>
     <div id="ticker" class="hidden"><b>PULI TV LIVE</b><span id="tickerText"></span></div>
     <div id="objective"></div>
-    <div id="stealth" class="hidden"><span id="stealthTxt"></span><div class="bar"><i id="stealthBar"></i></div></div>
     <div id="navBanner" class="hidden" aria-live="polite"><span id="navArrow"></span><div><div id="navDist"></div><div id="navLabel"></div></div></div>
     <div id="pip" class="hidden"><div id="pipTxt"></div></div>
     <div id="bubbles"></div>
@@ -181,8 +325,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <div id="toast" class="hidden" aria-live="polite"></div>
     <div id="popup" class="hidden" aria-live="polite"></div>
     <div id="vehInfo"></div>
-    <div id="dosebar"><div id="tstate"></div><div id="doseTrack"><div id="dose"></div></div></div>
-    <div id="keys">WASD move · Shift sprint · drag/dbl-click to look · follow the blue route<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · X tool wheel · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
+    <div id="keys">WASD move · Shift sprint · drag to look · follow the pink route<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · X tool wheel · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
     <div id="roar"></div><div id="hurt"></div><div id="hitm"></div>
   </div>
   <div id="controls" class="hidden">
@@ -200,7 +343,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <button class="btn hidden" id="btnGate" data-act="gate">🪪 Ranger entry</button>
     <button class="btn" id="btnTools" data-act="tools" aria-label="Tool wheel">🧰</button>
     <div id="wheelBack" class="hidden" data-act="tools"></div>
-    <div id="toolbar">
+    <div id="toolbar"><div id="wheelLabel">TOOLS</div>
       <button class="btn tool" data-act="tool:camtrap" aria-label="Camera trap">📷<i></i></button>
       <button class="btn tool" data-act="tool:cage" aria-label="Cage trap">🪤<i></i></button>
       <button class="btn tool" data-act="tool:flare" aria-label="Flare">🎆<i></i></button>
@@ -243,7 +386,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
 <div id="brief" class="screen hidden"><div class="card"><h1 id="briefTitle" style="font-size:30px"></h1><p id="briefArea" style="text-align:center;opacity:.7"></p><p id="briefText" style="font-size:17px;line-height:1.45"></p><p id="briefHow" style="font-size:13px;opacity:.75;line-height:1.5"></p><button class="big" id="btnGo">START</button><button class="big alt" data-back>⬅ Back</button></div></div>
 <div id="pauseScreen" class="screen hidden"><div class="card"><h1 style="font-size:36px" data-i18n="pause.title">PAUSED</h1><button class="big" id="btnResume" data-i18n="pause.resume">▶ Resume</button><button class="big alt" id="btnRestart" data-i18n="pause.restart">↻ Restart</button><button class="big alt" id="btnQuit" data-i18n="pause.menu">⌂ Menu</button></div></div>
 <div id="badgeScreen" class="screen hidden"><div class="card"><h1 style="font-size:32px" data-i18n="badges.title">BADGES</h1><div id="badgeList" class="badges"></div><button class="big alt" data-back data-i18n="back">⬅ Back</button></div></div>
-<div id="result" class="screen hidden"><div class="card">
+<div id="result" class="screen hidden"><div id="resBand"><div id="resBig"></div><div id="resSmall"></div></div><div class="card">
   <h1 id="resTitle" style="font-size:34px"></h1>
   <p id="resSub" style="text-align:center"></p>
   <img id="resultImg" alt="Capture card">

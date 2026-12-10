@@ -183,6 +183,7 @@ async function onEnd(r) {
   $('#resultImg').classList.add('hidden'); $('#resBadges').innerHTML = ''; $('#btnClip').classList.add('hidden'); applyStatic();
   if (isHunt) bumpStreak(); // a played day counts, win or lose
   if (!r.win) {
+    $('#resBig').textContent = 'MISSION FAILED'; $('#resBig').className = 'fail'; $('#resSmall').textContent = (game.M?.title || '');
     $('#resTitle').textContent = 'OPERATION FAILED';
     $('#resSub').textContent = r.reason;
     $('#resStats').innerHTML = '';
@@ -209,6 +210,7 @@ async function onEnd(r) {
     $('#btnClip').classList.remove('hidden');
     $('#btnClip').onclick = async () => { const res = await clip.share(`${name} caught in ${fmtTime(r.time)} · Kutti Raja Escape`); if (res === 'downloaded') $('#btnClip').textContent = '✅ Clip saved'; };
   });
+  $('#resBig').textContent = 'MISSION PASSED'; $('#resBig').className = ''; $('#resSmall').textContent = `Rescue +${r.score.toLocaleString('en-IN')} · Grade ${r.grade}`;
   $('#resTitle').textContent = `${name.toUpperCase()} CAPTURED! · ${r.grade}`;
   $('#resSub').textContent = `${fmtTime(r.time)} · ${r.darts} darts · ${r.score.toLocaleString('en-IN')} pts`;
   $('#resStats').innerHTML = extra;

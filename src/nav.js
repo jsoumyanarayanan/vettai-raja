@@ -100,10 +100,10 @@ export class Nav {
   constructor(scene) {
     this.scene = scene; this.path = null; this.target = null; this.t = 0; this.recalc = 0;
     const mk = (w, color, op, y) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.position.y = y; m.renderOrder = 3; m.frustumCulled = false; scene.add(m); m.userData.w = w; return m; };
-    this.glow = mk(1.9, 0x8ab4f8, 0.3, 0.1); this.line = mk(1.1, 0xffffff, 0.92, 0.11);
+    this.glow = mk(1.5, 0xff9cc4, 0.14, 0.1); this.line = mk(0.8, 0xffffff, 0.62, 0.11); // GTA-subtle lane
     // Blue lane with white chevrons that scroll toward the target (texture v runs along the route, 1 tile = 2.5 m).
     const c = document.createElement('canvas'); c.width = 32; c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#1a73e8'; g.fillRect(0, 0, 32, 64); g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineJoin = 'round';
+    g.fillStyle = '#ff3d8b'; g.fillRect(0, 0, 32, 64); g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(8, 40); g.lineTo(16, 28); g.lineTo(24, 40); g.stroke();
     const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
     this.line.material.map = tex; this.tex = tex; this.hide();
