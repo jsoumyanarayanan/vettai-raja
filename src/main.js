@@ -40,7 +40,7 @@ const torch = new THREE.SpotLight(0xfff1c8, 60, 45, 0.45, 0.5, 1.2); torch.visib
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 // ---------- Boot ----------
-let game, hud, clip;
+let game, hud, clip, updateReady = false;
 const pipCam = new THREE.PerspectiveCamera(50, 1, 0.3, 140);
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first
 function boot() {
@@ -94,6 +94,7 @@ function bumpStreak() {
 
 let lastCfg = null;
 function menu() {
+  if (updateReady) return location.reload(); // finish the run on the old version, then pick up the new one
   game.running = false; hud.hide(); show('#menu');
   const seed = todaySeed(), s = streak();
   applyStatic();
@@ -144,6 +145,21 @@ function missionList() {
   });
   show('#missions');
 }
+// Self-update: friends keep the same base URL open; when a newer deploy lands, reload (never mid-run).
+const myBuild = document.querySelector('meta[name="build"]')?.content;
+async function checkUpdate() {
+  if (!myBuild || !/github\.io$/.test(location.hostname)) return;
+  try {
+    const html = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
+    const live = html.match(/<meta name="build" content="([^"]+)"/)?.[1];
+    if (!live || live === myBuild) return;
+    if (game?.running) { if (!updateReady) { updateReady = true; hud.toast('🆕 New version ready. It loads after this run.', 4); } return; }
+    if (sessionStorage.getItem('reloadedFor') === live) return; // the CDN may still serve the old page: don't loop
+    sessionStorage.setItem('reloadedFor', live); location.reload();
+  } catch { /* offline or blocked: keep playing this version */ }
+}
+setInterval(checkUpdate, 5 * 60 * 1000); setTimeout(checkUpdate, 4000);
+addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 function badgeScreen() {
   const have = store.get('badges', {});
   $('#badgeList').innerHTML = '';
