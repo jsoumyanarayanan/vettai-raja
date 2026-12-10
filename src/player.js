@@ -49,16 +49,25 @@ export class Player {
       // Camera-relative movement with a latched frame: while the stick is held, directions are measured
       // from where the camera pointed when you started pushing (plus any deliberate look), so the camera
       // easing behind Vetri can never feed back into the stick and spin him in circles.
-      if (this.refYaw === undefined) this.refYaw = G.camYaw;
-      this.refYaw += inp.look || 0;
-      let want = this.refYaw + Math.atan2(-mv.x, mv.y);
+      let want, steerRate = 0;
+      if (G.settings?.controls !== 'classic') {
+        // Heading-up (Maps-style): the stick steers relative to where Vetri already faces, and the camera
+        // sits behind him, so "up" is always forward on screen. Right = turn right, down = turn around.
+        const rel = Math.atan2(-mv.x, mv.y), base = this.moveYaw ?? this.yaw;
+        want = base + Math.sign(rel) * Math.min(Math.abs(rel), Math.abs(rel) > 2.6 ? Math.PI : 0.9);
+        steerRate = Math.abs(rel) > 2.6 ? 7 : 0.6 + Math.abs(rel) * 2.2; // full right = ~4 rad/s, a gentle nudge = a gentle curve
+      } else {
+        if (this.refYaw === undefined) this.refYaw = G.camYaw;
+        this.refYaw += inp.look || 0;
+        want = this.refYaw + Math.atan2(-mv.x, mv.y);
+      }
       // Maps-style guidance: if you are roughly heading along the blue route, the route gently bends you round corners.
       const rd = G.nav?.ahead(this.x, this.z);
       if (rd !== null && rd !== undefined && G.settings?.assist !== false) { const off = angDiff(want, rd); if (Math.abs(off) < 0.55) want += off * 0.6; }
       if (this.moveYaw === undefined) this.moveYaw = this.speed > 0.5 ? this.yaw : want;
       if (Math.abs(angDiff(this.moveYaw, want)) > 2.2) this.runT *= 0.4; // a hard reversal costs momentum
       // Smooth heading: turn rate falls as speed rises (tight when walking, car-like arcs at a sprint).
-      const rate = this.sneak ? 7 : 9 - Math.min(5, this.speed * 0.55);
+      const rate = steerRate || (this.sneak ? 7 : 9 - Math.min(5, this.speed * 0.55));
       const d = angDiff(this.moveYaw, want);
       this.moveYaw += clamp(d * Math.min(1, dt * 10), -rate * dt, rate * dt);
       if (this.aimT <= 0) this.yaw = this.moveYaw;

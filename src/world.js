@@ -228,11 +228,21 @@ export function buildWorld(scene, quality) {
   if (MAP.zooPoly) { // live map: wall follows the real boundary, open at the gate
     const wm = new THREE.MeshLambertMaterial({ color: 0xc9b48a }), geos = [];
     const P = MAP.zooPoly;
+    // Walls are laid in short pieces so the gate gap is cut exactly where the gate is (a 20 m passway),
+    // not decided per (often 100 m+) boundary segment.
+    const GAP = 10, piece = (ax, az, bx, bz) => {
+      const L = Math.hypot(bx - ax, bz - az); if (L < 0.3) return;
+      const g = new THREE.BoxGeometry(0.6, 2.6, L).toNonIndexed(); g.deleteAttribute('uv'); g.rotateY(Math.atan2(bx - ax, bz - az)); g.translate((ax + bx) / 2, 1.3, (az + bz) / 2); geos.push(g);
+      for (let k = 0; k <= L; k += 1.5) addCollider({ type: 'circle', x: ax + (bx - ax) * k / L, z: az + (bz - az) * k / L, r: 0.5 });
+    };
     for (let i = 0; i < P.length - 1; i++) {
       const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
-      const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (Math.hypot(mx - gateL.x, mz - gateL.z) < 14) continue;
-      const g = new THREE.BoxGeometry(0.6, 2.6, L).toNonIndexed(); g.deleteAttribute('uv'); g.rotateY(Math.atan2(bx - ax, bz - az)); g.translate(mx, 1.3, mz); geos.push(g);
-      for (let k = 0; k <= L; k += 1.5) addCollider({ type: 'circle', x: ax + (bx - ax) * k / L, z: az + (bz - az) * k / L, r: 0.5 });
+      const n = Math.max(1, Math.ceil(L / 4)); let run = null;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, open = Math.hypot(x - gateL.x, z - gateL.z) < GAP;
+        if (!open && !run) run = [x, z];
+        if ((open || k === n) && run) { piece(run[0], run[1], x, z); run = null; }
+      }
     }
     if (geos.length) scene.add(new THREE.Mesh(mergeGeometries(geos), wm));
   } else { wall(Z.x0, Z.z0, Z.x0, -10); wall(Z.x0, 10, Z.x0, Z.z1); wall(Z.x0, Z.z0, Z.x1, Z.z0); wall(Z.x0, Z.z1, Z.x1, Z.z1); }
@@ -243,7 +253,7 @@ export function buildWorld(scene, quality) {
   const beam = new THREE.Mesh(new THREE.BoxGeometry(24, 2.4, 2.5), mat(0x2e6b3a)); beam.position.y = 9.4; arch.add(beam);
   const sign = signPlane('அறிஞர் அண்ணா உயிரியல் பூங்கா', 'ARIGNAR ANNA ZOOLOGICAL PARK', 22, 2.2); sign.position.set(0, 9.4, 1.3); arch.add(sign);
   arch.position.set(gateL.x, 0, gateL.z); arch.rotation.y = gYaw; scene.add(arch);
-  for (const s of [-11, 11]) addCollider({ type: 'circle', x: gateL.x + Math.cos(gYaw) * s, z: gateL.z - Math.sin(gYaw) * s, r: 1.2 });
+  for (const s of [-11, 11]) addCollider({ type: 'circle', x: gateL.x + Math.cos(gYaw) * s, z: gateL.z - Math.sin(gYaw) * s, r: 1.2 }); // pillars sit outside the 20 m passway
   // Ticket counter just inside the gate.
   addBox(scene, gateL.x - Math.sin(gYaw) * 15 + Math.cos(gYaw) * 18, gateL.z - Math.cos(gYaw) * 15 - Math.sin(gYaw) * 18, 10, 3.5, 6, mat(0xd8c9a0));
   // Raja's enclosure: moat ring + fence posts + den.

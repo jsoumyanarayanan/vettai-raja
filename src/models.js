@@ -131,15 +131,15 @@ function wheel(parent, x, y, z, r = 0.35, w = 0.25) {
 }
 export const VEHICLES = {
   // speeds in m/s, handling = steer rate, hp = durability
-  auto: { name: 'Auto', top: 17, accel: 7, handling: 2.4, hp: 60, mass: 1, seats: 'Auto anna-va call pannu' },
-  bike: { name: 'Splendor', top: 24, accel: 11, handling: 3.0, hp: 35, mass: 0.6 },
-  jeep: { name: 'Forest Jeep', top: 26, accel: 9, handling: 2.0, hp: 140, mass: 1.6 },
-  car: { name: 'Taxi', top: 25, accel: 8, handling: 2.1, hp: 90, mass: 1.3 },
-  bus: { name: 'City Bus', top: 16, accel: 4, handling: 1.1, hp: 300, mass: 4 },
-  bigbus: { name: 'Mofussil Bus', top: 18, accel: 4, handling: 1.0, hp: 300, mass: 4 },
-  police: { name: 'Police Car', top: 26, accel: 8, handling: 2.1, hp: 100, mass: 1.3 },
-  vet: { name: 'Vet Unit Van', top: 22, accel: 7, handling: 1.9, hp: 110, mass: 1.4 },
-  crpf: { name: 'CRPF Truck', top: 18, accel: 5, handling: 1.4, hp: 220, mass: 3 },
+  auto: { name: 'Auto', top: 21, accel: 9, handling: 2.4, hp: 60, mass: 1, seats: 'Auto anna-va call pannu' },
+  bike: { name: 'Splendor', top: 31, accel: 14, handling: 3.0, hp: 35, mass: 0.6 },
+  jeep: { name: 'Forest Jeep', top: 33, accel: 12, handling: 2.0, hp: 140, mass: 1.6 },
+  car: { name: 'Taxi', top: 31, accel: 11, handling: 2.1, hp: 90, mass: 1.3 },
+  bus: { name: 'City Bus', top: 19, accel: 5, handling: 1.1, hp: 300, mass: 4 },
+  bigbus: { name: 'Mofussil Bus', top: 21, accel: 5, handling: 1.0, hp: 300, mass: 4 },
+  police: { name: 'Police Car', top: 33, accel: 11, handling: 2.1, hp: 100, mass: 1.3 },
+  vet: { name: 'Vet Unit Van', top: 27, accel: 9, handling: 1.9, hp: 110, mass: 1.4 },
+  crpf: { name: 'CRPF Truck', top: 23, accel: 7, handling: 1.4, hp: 220, mass: 3 },
 };
 export function makeVehicle(kind, color) {
   const g = new THREE.Group(); const wheels = [];

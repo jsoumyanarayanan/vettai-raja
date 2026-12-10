@@ -33,10 +33,11 @@ export function buildAmbience(scene, quality) {
   const free = ([x, z]) => !inLake(x, z, 3) && !collide(x, z, 2).hit;
   // Zoo closed: banner across the gate and a barricade line.
   const closed = board([['உயிரியல் பூங்கா மூடப்பட்டுள்ளது', 30], ['ZOO CLOSED TO VISITORS', 40], ['until further notice', 26]], '#7a1010', '#fff', 8, 3);
-  { const [x, z] = G(6, 0); closed.position.set(x, 0, z); closed.rotation.y = out; scene.add(closed); }
-  { const bar = new THREE.Group(); for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.4), mat(i % 2 ? 0xffffff : 0xd62828)); b.position.set(i * 2.4, 0.5, 0); bar.add(b); }
+  { const [x, z] = G(6, -9); closed.position.set(x, 0, z); closed.rotation.y = out; scene.add(closed); }
+  // Barricade line with a staffed ranger lane in the middle (officials only: that's you).
+  { const bar = new THREE.Group(); for (const i of [-4, -3, -2, 2, 3, 4]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.4), mat(i % 2 ? 0xffffff : 0xd62828)); b.position.set(i * 2.4, 0.5, 0); bar.add(b); }
     const [x, z] = G(3, 0); bar.position.set(x, 0, z); bar.rotation.y = out; scene.add(baked(bar));
-    for (let i = -3; i <= 3; i++) { const [px, pz] = G(3, i * 2.4); addCollider({ type: 'circle', x: px, z: pz, r: 1.1 }); } }
+    for (const i of [-4, -3, -2, 2, 3, 4]) { const [px, pz] = G(3, i * 2.4); addCollider({ type: 'circle', x: px, z: pz, r: 1.1 }); } }
   // Vet unit and TV vans parked across GST from the gate.
   { const [x, z] = G(-14, -24); const vet = makeVehicle('car', 0xffffff); vet.position.set(x, 0, z); vet.rotation.y = out; scene.add(baked(vet));
     const vl = makeLabelSprite('🩺 VET UNIT · FOREST DEPT', '#fff', 'rgba(20,110,60,0.92)', 0.5); vl.position.set(x, 3.2, z); scene.add(vl); }

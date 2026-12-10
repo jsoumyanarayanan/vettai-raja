@@ -145,15 +145,15 @@ export class Traffic {
 // Arcade driving for the player's vehicle.
 export function driveVehicle(v, dt, G) {
   const inp = G.input, st = v.stats;
-  const throttle = inp.move.y, steerIn = -inp.move.x;
+  const throttle = clamp(inp.move.y * 1.35, -1, 1), steerIn = -inp.move.x; // a phone stick rarely reaches 1.0
   const grip = (G.env.rain > 0.3 ? 0.7 : 1);
   const top = st.top * (v.hp < st.hp * 0.25 ? 0.6 : 1);
   if (throttle > 0.1) v.speed += st.accel * throttle * dt;
   else if (throttle < -0.1) v.speed += (v.speed > 0.5 ? -st.accel * 2.2 : -st.accel * 0.6) * -throttle * dt;
   else v.speed *= Math.max(0, 1 - dt * 0.8);
   v.speed = clamp(v.speed, -top * 0.35, top);
-  // Off-road penalty for everything except the jeep.
-  if (!G.onRoadAt(v.x, v.z) && v.kind !== 'jeep') v.speed = clamp(v.speed, -top * 0.3, top * 0.55);
+  // Off-road: a mild cap (the jeep ignores it). Every vehicle stays well above a sprint (9 m/s).
+  if (!G.onRoadAt(v.x, v.z) && v.kind !== 'jeep') v.speed = clamp(v.speed, -top * 0.3, top * (v.kind === 'auto' ? 0.75 : 0.82));
   const speedFactor = clamp(Math.abs(v.speed) / 6, 0, 1) * (v.speed >= 0 ? 1 : -1);
   v.steer += (steerIn - v.steer) * Math.min(1, dt * 8);
   v.yaw += v.steer * st.handling * grip * speedFactor * dt;

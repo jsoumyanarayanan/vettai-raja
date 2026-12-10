@@ -2,7 +2,7 @@
 // animated chevrons, and a turn banner. Recomputed when the target or the player moves.
 import * as THREE from 'three';
 import { MAP } from './data.js';
-import { collide, inLake } from './world.js';
+import { collide, inLake, inZoo } from './world.js';
 
 const CELL = 8;
 let grid = null, N = 0, OFF = 0;
@@ -29,7 +29,7 @@ function snap(i, j) {
 // Binary-heap A* with 8 neighbours, restricted to a window around start and goal.
 function astar(sx, sz, gx, gz) {
   let [si, sj] = snap(...cellOf(sx, sz)), [gi, gj] = snap(...cellOf(gx, gz));
-  const pad = 25, i0 = Math.max(0, Math.min(si, gi) - pad), i1 = Math.min(N - 1, Math.max(si, gi) + pad), j0 = Math.max(0, Math.min(sj, gj) - pad), j1 = Math.min(N - 1, Math.max(sj, gj) + pad);
+  const pad = 60, i0 = Math.max(0, Math.min(si, gi) - pad), i1 = Math.min(N - 1, Math.max(si, gi) + pad), j0 = Math.max(0, Math.min(sj, gj) - pad), j1 = Math.min(N - 1, Math.max(sj, gj) + pad);
   const W = i1 - i0 + 1, H = j1 - j0 + 1, size = W * H;
   const g = new Float32Array(size).fill(Infinity), came = new Int32Array(size).fill(-1), closed = new Uint8Array(size);
   const idx = (i, j) => (j - j0) * W + (i - i0);
@@ -39,7 +39,7 @@ function astar(sx, sz, gx, gz) {
   const h = (i, j) => Math.hypot(i - gi, j - gj);
   const s = idx(si, sj); g[s] = 0; push(s, h(si, sj));
   let found = -1, iter = 0;
-  while (heap.length && iter++ < 60000) {
+  while (heap.length && iter++ < 250000) {
     const cur = pop(); if (closed[cur]) continue; closed[cur] = 1;
     const ci = cur % W + i0, cj = Math.floor(cur / W) + j0;
     if (ci === gi && cj === gj) { found = cur; break; }
@@ -83,6 +83,19 @@ function smooth(pts) {
   out.push(pts.at(-1)); return out;
 }
 
+const leg = (ax, az, bx, bz) => { const c = astar(ax, az, bx, bz); return c && c.length > 1 ? smooth(pull(c).map(([i, j]) => centre(i, j))) : [[ax, az], [bx, bz]]; };
+// Crossing the zoo wall: always route through the main-gate passway (outside point -> inside point).
+export function gatePoints() {
+  const g = MAP.landmarks.find(l => l.id === 'gate'), Z = MAP.zoo, zc = [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
+  const a = Math.atan2(g.x - zc[0], g.z - zc[1]);
+  return { out: [g.x + Math.sin(a) * 14, g.z + Math.cos(a) * 14], in: [g.x - Math.sin(a) * 16, g.z - Math.cos(a) * 16], yaw: a + Math.PI };
+}
+function route(px, pz, tx, tz) {
+  if (inZoo(px, pz) === inZoo(tx, tz)) return leg(px, pz, tx, tz);
+  const G = gatePoints(), [a, b] = inZoo(px, pz) ? [G.in, G.out] : [G.out, G.in];
+  return [...leg(px, pz, a[0], a[1]), ...leg(b[0], b[1], tx, tz).slice()];
+}
+
 export class Nav {
   constructor(scene) {
     this.scene = scene; this.path = null; this.target = null; this.t = 0; this.recalc = 0;
@@ -106,12 +119,11 @@ export class Nav {
     const retarget = !this.target || Math.hypot(target.x - this.target.x, target.z - this.target.z) > 12;
     if (retarget || moved || this.recalc <= 0) {
       this.recalc = 1.5; this.target = { ...target }; this.from = [P.x, P.z];
-      const cells = astar(P.x, P.z, target.x, target.z);
-      this.path = cells && cells.length > 1 ? smooth(pull(cells).map(([i, j]) => centre(i, j))) : [[P.x, P.z], [target.x, target.z]]; // same cell: straight line
+      this.path = route(P.x, P.z, target.x, target.z);
       this.path[0] = [P.x, P.z]; this.path[this.path.length - 1] = [target.x, target.z];
       this.build();
     }
-    this.label = target.label;
+    this.label = target.label + (inZoo(P.x, P.z) !== inZoo(target.x, target.z) ? ' · ' + (document.documentElement.lang === 'ta' ? 'கேட் வழியாக' : 'via zoo gate') : '');
     this.tex.offset.y = -(this.t * 1.2 % 1); // chevrons flow toward the target
   }
   build() {

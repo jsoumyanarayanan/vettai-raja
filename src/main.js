@@ -1,6 +1,6 @@
 // Bootstrap: renderer, lights, world, menus, daily hunt, streaks, leaderboard, challenge links.
 import * as THREE from 'three';
-import { buildWorld, collide, inLake } from './world.js';
+import { buildWorld, collide, inLake, inZoo } from './world.js';
 import { buildAmbience } from './ambience.js';
 import { Game } from './game.js';
 import { HUD } from './hud.js';
@@ -56,7 +56,7 @@ function boot() {
   $('#loading').classList.add('hidden');
   bindMenu();
   menu();
-  if (params.has('debug')) { window.__game = game; window.__world = { collide, inLake }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = true; s(c); }; } // QA hook
+  if (params.has('debug')) { window.__game = game; window.__world = { collide, inLake, inZoo }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = true; s(c); }; } // QA hook
   let last = performance.now();
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -101,6 +101,7 @@ function menu() {
   $('#btnBadges').textContent = t('menu.badges', { n: badgeCount(), m: BADGES.length });
   $('#btnLang').textContent = t('menu.lang');
   $('#btnAssist').textContent = t(game.settings.assist ? 'menu.assistOn' : 'menu.assistOff');
+  $('#btnCtrl').textContent = t(game.settings.controls === 'classic' ? 'menu.ctrlClassic' : 'menu.ctrlSteer');
   const done = store.get('done', {});
   $('#missionSub').textContent = `Story mode · ${Object.keys(done).length}/${MISSIONS.length} done`;
   if (challenge) {
@@ -114,6 +115,7 @@ function bindMenu() {
   $('#btnHunt').onclick = () => { initAudio(); run({ mode: 'hunt', seed: challenge?.seed || todaySeed() }); }; // one tap to play
   $('#btnBadges').onclick = () => badgeScreen();
   $('#btnLang').onclick = () => { setLang(lang === 'ta' ? 'en' : 'ta'); menu(); };
+  $('#btnCtrl').onclick = () => { game.settings.controls = game.settings.controls === 'classic' ? 'steer' : 'classic'; store.set('settings', game.settings); menu(); };
   $('#btnAssist').onclick = () => { game.settings.assist = !game.settings.assist; store.set('settings', game.settings); menu(); };
   $('#btnMissions').onclick = () => { initAudio(); missionList(); };
   $('#btnSound').onclick = () => { initAudio(); setMuted(!muted); menu(); };

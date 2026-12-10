@@ -135,12 +135,14 @@ export class HUD {
       const td = Math.hypot(T.x - P.x, T.z - P.z);
       $('#btnAct').textContent = t(td < 8 && !P.vehicle ? 'hud.net' : 'hud.bait');
       $('#btnAct').classList.toggle('hot', td < 8 && T.state === 'drowsy');
-      $('#btnEnter').classList.toggle('hidden', !(P.vehicle || G.nearV));
-      $('#btnEnter').textContent = t(P.vehicle ? 'hud.exit' : 'hud.enter');
+      // EXIT is always reachable while in a vehicle, flying the drone or under the canopy.
+      const out = P.vehicle || G.fpv || P.para;
+      $('#btnEnter').classList.toggle('hidden', !(out || G.nearV));
+      $('#btnEnter').textContent = t(out ? 'hud.exit' : 'hud.enter');
       $('#btnHorn').classList.toggle('hidden', !P.vehicle);
       $('#vehInfo').textContent = P.vehicle ? `${P.vehicle.stats.name} · ${Math.round(Math.abs(P.vehicle.speed) * 3.6)} km/h · ${Math.max(0, Math.round(P.vehicle.hp / P.vehicle.stats.hp * 100))}%` : (G.nearV ? `Press ${input.isTouch ? 'ENTER' : 'E'}: borrow ${G.nearV.stats.name}` : '');
       if (G.fpv) $('#vehInfo').textContent = `🚁 Recon drone · battery ${Math.ceil(G.fpv.bat)} s · DART drops bait · ENTER returns`;
-      else if (P.para) $('#vehInfo').textContent = `🪂 ${Math.round(P.para.alt)} m · steer with the stick, pull back to float`;
+      else if (P.para) $('#vehInfo').textContent = P.para.landing ? '🪂 Landing…' : P.para.lift > 0 ? `🚁 Climbing to ${Math.round(P.para.top)} m…` : `🪂 ${Math.round(P.para.alt)} m · glide left ≈ ${Math.round((P.para.reach || 0) / 10) * 10} m · pull back to float · EXIT to land`;
       $('#place').textContent = '📍 ' + (G.stats.placeHere = placeShort(P.x, P.z));
       // Maps-style turn banner.
       const nb = G.nav.banner(G.camYaw), el = $('#navBanner');
@@ -148,6 +150,7 @@ export class HUD {
       if (nb) { $('#navArrow').textContent = nb.arrow; $('#navDist').textContent = nb.dist >= 1000 ? (nb.dist / 1000).toFixed(1) + ' km' : nb.dist + ' m'; $('#navLabel').textContent = nb.label; }
       // Raja-cam frame (the view itself is rendered by main.js).
       $('#pip').classList.toggle('hidden', !G.pip);
+      $('#btnGate').classList.toggle('hidden', !G.gateOffer); $('#btnGate').textContent = t('gate.btn');
       if (G.pip) $('#pipTxt').textContent = `● ${t('pip')} · ${Math.round(td)} m`;
     }
     $('#dose').style.width = Math.round(T.dose * 100) + '%';

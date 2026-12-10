@@ -93,6 +93,7 @@ button { font: inherit; cursor: pointer; }
 #btnCall.cd { opacity: .5; } #btnCall span { font-size: 11px; }
 /* Radial tool wheel (opens from 🧰; world slows while open) */
 #btnTools { width: 48px; height: 48px; left: calc(150px + var(--safe-l)); top: 58px; font-size: 22px; }
+#controls #btnGate { left: calc(196px + var(--safe-l)); top: 68px; width: auto; height: 38px; border-radius: 19px; padding: 0 14px; font-size: 14px; font-weight: 800; background: #137333; }
 #btnTools.on { background: rgba(232,134,42,.9); }
 #wheelBack { position: fixed; inset: 0; background: radial-gradient(circle, rgba(0,0,0,.25) 0, rgba(0,0,0,.6) 60%); pointer-events: auto; }
 #toolbar { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; display: none; }
@@ -196,6 +197,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <button class="btn" id="btnMap" data-act="map" aria-label="Map">🗺️</button>
     <button class="btn" id="btnCall" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
     <button class="btn hidden" id="btnSneak" data-act="sneak" aria-label="Sneak">🤫</button>
+    <button class="btn hidden" id="btnGate" data-act="gate">🪪 Ranger entry</button>
     <button class="btn" id="btnTools" data-act="tools" aria-label="Tool wheel">🧰</button>
     <div id="wheelBack" class="hidden" data-act="tools"></div>
     <div id="toolbar">
@@ -232,6 +234,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
     <div class="row">
       <button class="big alt" id="btnSound">🔊 Sound</button>
       <button class="big alt" id="btnAssist">🧭</button>
+      <button class="big alt" id="btnCtrl">🕹️</button>
     </div>
     <div class="disc" data-i18n="menu.disc">Pure fiction. Kutti Raja is a cartoon, not any real tiger, and nobody is ever harmed. Real wildlife emergency? Stay indoors, keep away and call 112.</div>
   </div>

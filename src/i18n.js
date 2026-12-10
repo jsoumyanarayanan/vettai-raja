@@ -13,6 +13,8 @@ const D = {
     'intro.top': 'PULI RESCUE #{n}', 'intro.mission': '{title}', 'intro.main': '{name} IS STILL OUT', 'intro.sub': 'Bring him home safe. Nobody gets hurt.', 'intro.skip': 'tap to skip',
     'pause.title': 'PAUSED', 'pause.resume': '▶ Resume', 'pause.restart': '↻ Restart', 'pause.menu': '⌂ Menu',
     'res.share': '📲 Share card', 'res.clip': '🎬 Share capture clip', 'res.challenge': '🔗 Copy challenge link', 'res.retry': '↻ Retry', 'res.next': 'Next ➜', 'res.menu': '⌂ Menu', 'res.badges': 'Badges earned',
+    'gate.btn': '🪪 Ranger entry (−15 s)', 'gate.hint': 'Raja is inside the zoo. Use the gate passway, or tap 🪪 Ranger entry.', 'gate.done': '🪪 Ranger ID shown. Waved through the gate. Raja is somewhere inside.',
+    'menu.ctrlSteer': '🕹️ Controls: heading-up', 'menu.ctrlClassic': '🕹️ Controls: classic',
     'badges.title': 'BADGES', 'back': '⬅ Back', 'slowmo': 'FULL DOSE!', 'pip': 'RAJA-CAM',
   },
   ta: {
@@ -26,6 +28,8 @@ const D = {
     'intro.top': 'புலி மீட்பு #{n}', 'intro.mission': '{title}', 'intro.main': '{name} இன்னும் வெளியே!', 'intro.sub': 'பத்திரமா வீட்டுக்கு கூட்டிட்டு வா. யாருக்கும் அடிபடக் கூடாது.', 'intro.skip': 'தொட்டால் ஸ்கிப்',
     'pause.title': 'இடைநிறுத்தம்', 'pause.resume': '▶ தொடர்', 'pause.restart': '↻ மீண்டும்', 'pause.menu': '⌂ மெனு',
     'res.share': '📲 கார்டு பகிர்', 'res.clip': '🎬 பிடிபட்ட கிளிப் பகிர்', 'res.challenge': '🔗 சவால் லிங்க் காப்பி', 'res.retry': '↻ மீண்டும்', 'res.next': 'அடுத்து ➜', 'res.menu': '⌂ மெனு', 'res.badges': 'கிடைத்த பேட்ஜ்கள்',
+    'gate.btn': '🪪 ரேஞ்சர் நுழைவு (−15 வி)', 'gate.hint': 'ராஜா பூங்காவுக்குள் இருக்கிறான். கேட் வழியாக போ, அல்லது 🪪 ரேஞ்சர் நுழைவு.', 'gate.done': '🪪 ரேஞ்சர் ID காட்டியாச்சு. கேட் திறந்தது. ராஜா உள்ளே எங்கோ.',
+    'menu.ctrlSteer': '🕹️ கட்டுப்பாடு: முன்னோக்கு', 'menu.ctrlClassic': '🕹️ கட்டுப்பாடு: கிளாசிக்',
     'badges.title': 'பேட்ஜ்கள்', 'back': '⬅ பின்', 'slowmo': 'முழு டோஸ்!', 'pip': 'ராஜா-கேம்',
   },
 };

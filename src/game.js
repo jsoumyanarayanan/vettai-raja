@@ -13,7 +13,7 @@ import { makeVehicle } from './models.js';
 import { Kit, TOOLS } from './kit.js';
 import { Cordon } from './cordon.js';
 import { inZoo } from './world.js';
-import { Nav } from './nav.js';
+import { Nav, gatePoints } from './nav.js';
 import { makeRanger } from './ranger.js';
 import { t as tr } from './i18n.js';
 
@@ -104,7 +104,7 @@ export class Game {
     this.train = null; this.trainT = M.train ? 20 : 60 + rnd() * 60;
     this.tipT = 4; this.fwdT = 15; this.chatT = 6; this.unseenT = 0;
     this.knownTiger = null; this.cutT = 0; this.firstTip = false;
-    this.goalAt = null; this.thermalOn = false; this.nav.hide(); this.slowT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
+    this.goalAt = null; this.thermalOn = false; this.gateHinted = false; this.gateOffer = false; this.nav.hide(); this.slowT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
     this.trail = [[Math.round(this.player.x), Math.round(this.player.z)]]; this.trailT = 0; // 1 Hz path for ghost challenges
     Object.assign(this.stats, { usedPara: false, droneSeen: false, maxAlert: 0, thirstyCatch: false, collared: false });
     this.introT = M.tutorial || this.skipIntro ? 0 : 3.4; this.introLen = this.introT;
@@ -299,7 +299,11 @@ export class Game {
     // Enter / exit vehicles.
     const nearV = P.vehicle ? null : this.nearestVehicle(7);
     this.nearV = nearV;
-    if (consume('enter')) {
+    // Ranger entry: Raja is inside the zoo and we are not. Officials get waved through the gate (not in the stealth mission).
+    this.gateOffer = !this.M.cordon && !this.M.tutorial && !P.para && inZoo(this.tiger.x, this.tiger.z) && !inZoo(P.x, P.z);
+    if (this.gateOffer && !this.gateHinted) { this.gateHinted = true; this.hint(tr('gate.hint')); }
+    if (consume('gate') && this.gateOffer) this.enterZoo();
+    if (!P.para && consume('enter')) { // under a canopy, EXIT belongs to the parachute
       if (P.vehicle) { P.exit(); setEngine(false); }
       else if (nearV) {
         if (nearV === this.reporter?.van) { this.say('reporter', 'Sir! En van-a illa! Byte mattum kudunga!', false, nearV); }
@@ -357,17 +361,21 @@ export class Game {
   startPara() {
     const P = this.player;
     if (P.vehicle) P.exit();
-    P.para = { alt: 0, lift: 2.5, yaw: P.yaw }; sfx.drone(); this.stats.usedPara = true;
-    this.say('boss', '🚁 Heli lift! 90 metre-la vidaporaanga. Stick-la steer pannu, mella iranguu.');
+    // Drop height scales with how far the target is (90 to 260 m), so the glide can actually reach it.
+    const tg = this.navTarget(), far = tg ? Math.hypot(tg.x - P.x, tg.z - P.z) : 0, top = clamp(far / 5.2, 90, 260);
+    P.para = { alt: 0, lift: top / 38, top, yaw: tg ? Math.atan2(tg.x - P.x, tg.z - P.z) : P.yaw }; sfx.drone(); this.stats.usedPara = true;
+    this.say('boss', `🚁 Heli lift! ${Math.round(top)} metre-la vidaporaanga. Stick-la steer pannu. Iranganum-na EXIT.`);
   }
   updatePara(dt) {
     const P = this.player, p = P.para; if (!p) return;
-    if (p.lift > 0) { p.lift -= dt; p.alt = Math.min(90, p.alt + dt * 38); }
+    if (consume('enter')) { p.landing = true; p.lift = 0; } // EXIT any time: spiral down fast and land
+    if (p.lift > 0) { p.lift -= dt; p.alt = Math.min(p.top, p.alt + dt * 38); }
     else {
       p.yaw -= input.move.x * dt * 1.3;
-      const sp = 9 + Math.max(0, input.move.y) * 4;
+      const sp = p.landing ? 6 : 10 + Math.max(0, input.move.y) * 6;
       P.x += Math.sin(p.yaw) * sp * dt; P.z += Math.cos(p.yaw) * sp * dt;
-      p.alt -= dt * (input.move.y < -0.3 ? 1.6 : 3.2);          // pull back to float longer
+      p.alt -= dt * (p.landing ? 16 : input.move.y < -0.3 ? 1.0 : 2.4);  // pull back to float much longer
+      p.reach = p.alt / (input.move.y < -0.3 ? 1.0 : 2.4) * sp;        // metres of glide left, for the HUD
       const H = MAP.half - 10; P.x = clamp(P.x, -H, H); P.z = clamp(P.z, -H, H);
     }
     P.yaw = p.yaw; P.speed = 0;
@@ -380,7 +388,7 @@ export class Game {
     if (p.lift <= 0 && p.alt <= 0.2) {
       if (inLake(P.x, P.z, 1)) { P.x += Math.sin(p.yaw) * 30; P.z += Math.cos(p.yaw) * 30; }
       const c = collide(P.x, P.z, 0.6, {}); P.x = c.x; P.z = c.z;
-      P.para = null; P.mesh.remove(this.canopy); this.canopy = null; P.mesh.position.y = 0; sfx.hit();
+      P.para = null; P.mesh.remove(this.canopy); this.canopy = null; P.mesh.position.y = 0; P.mesh.rotation.x = 0; sfx.hit();
       this.hint('🪂 Landed. Quiet now.');
     }
   }
@@ -393,7 +401,7 @@ export class Game {
     this.scene.add(g);
     this.fpv = { x: P.x, z: P.z, alt: 3, yaw: P.yaw, bat: 60, mesh: g, seen: false };
     P.sneak = true; sfx.drone();
-    this.hint('🚁 Recon drone up. Stick = fly · DART = drop bait · ENTER/8 = come back. 60 s battery.');
+    this.hint('🚁 Recon drone up. Stick = fly · DART = drop bait · EXIT = come back any time. 60 s battery.');
   }
   updateFpv(dt) {
     const f = this.fpv, P = this.player, T = this.tiger;
@@ -763,6 +771,13 @@ export class Game {
     for (const c of this.kit.crates) { if (c.respawn > 0) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
     return best ? { x: best.x, z: best.z, label: tr('nav.crate') } : null;
   }
+  enterZoo() {
+    const P = this.player, G = gatePoints();
+    if (P.vehicle) { P.exit(); setEngine(false); }
+    P.x = G.in[0]; P.z = G.in[1]; P.yaw = P.moveYaw = G.yaw; P.speed = 0; P.mesh.position.set(P.x, 0, P.z);
+    this.camYaw = G.yaw; this.timeLeft = Math.max(5, this.timeLeft - 15);
+    this.hud.flash?.(); this.hint(tr('gate.done')); this.nav.recalc = 0;
+  }
   setWheel(on) { this.wheelOpen = on; this.hud.wheel?.(on); }
   // Real-time multiplier: the tool wheel slows the world (GTA-style), a full-dose dart gets a short slow-mo.
   timeScale(realDt) {
@@ -814,11 +829,15 @@ export class Game {
     // Maps-style follow: the camera swings in behind you only while you push mostly forward, so strafing
     // and turning never drag the view around; in vehicles it follows like a driving camera.
     const followYaw = v ? (v.speed < -0.5 ? v.yaw + Math.PI : v.yaw) : (P.moveYaw ?? P.yaw);
-    const fwd = input.move.y > 0.5 && Math.abs(input.move.x) < 0.5;
-    const moving = v ? Math.abs(v.speed) > 1 : P.speed > 1.5 && fwd;
+    const steer = this.settings?.controls !== 'classic';
+    const fwd = steer || (input.move.y > 0.5 && Math.abs(input.move.x) < 0.5);
+    const moving = v ? Math.abs(v.speed) > 1 : P.speed > (steer ? 0.3 : 1.5) && fwd;
     if (this.introT > 0) return this.updateIntro(dt);
-    if (this.lookIdle > (v ? 0.6 : 0.8) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : 1.1 + Math.min(1.2, P.speed * 0.12)));
-    const dist = v ? (v.kind.includes('bus') ? 18 : v.kind === 'bike' ? 7 : 10) : 6.5;
+    if (this.lookIdle > (v ? 0.6 : 0.8) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : steer ? 6 : 1.1 + Math.min(1.2, P.speed * 0.12)));
+    // Speed feel: the lens widens and the camera pulls back as speed builds.
+    const spd = v ? Math.abs(v.speed) : P.speed, fov = 62 + Math.min(16, Math.max(0, spd - 6) * 0.65);
+    if (Math.abs(this.camera.fov - fov) > 0.1) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 3); this.camera.updateProjectionMatrix(); }
+    const dist = (v ? (v.kind.includes('bus') ? 18 : v.kind === 'bike' ? 7 : 10) : 6.5) + Math.min(3, spd * 0.08);
     const h = v ? (v.kind.includes('bus') ? 8 : 4.5) : 3.3;
     const tx = P.x - Math.sin(this.camYaw) * dist, tz = P.z - Math.cos(this.camYaw) * dist;
     const k = Math.min(1, dt * 8);
