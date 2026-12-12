@@ -42,6 +42,10 @@ export class HUD {
     $('#introSub').textContent = t('intro.sub'); $('#introSkip').textContent = t('intro.skip');
     el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   }
+  trick(name, pts, combo) {
+    const el = $('#trick'); el.innerHTML = `<b></b><span></span>`; el.firstChild.textContent = name; el.lastChild.textContent = (pts ? '+' + pts : '') + (combo > 1 ? `  ·  COMBO x${combo}` : '');
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
   slowmo() { const s = $('#slowmo'); s.textContent = t('slowmo'); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); navigator.vibrate?.([30, 30, 90]); }
   // Comic speech bubble pinned over a world position; returns false when it would be off-screen (caller falls back to a pop-up).
   bubble(who, text, pos, camera) {
@@ -118,7 +122,7 @@ export class HUD {
       $('#panicLabel').textContent = G.fiveStarT > 0 ? `PANIC! ${Math.ceil(20 - G.fiveStarT)}s` : t('hud.panic');
       $('#panicLabel').classList.toggle('alarm', G.fiveStarT > 0);
       let ts = t((visible || T.state === 'drowsy') ? 'st.' + T.state : 'st.unseen');
-      if (visible && T.state !== 'captured') ts += (T.injured ? ' · 🦵 limping' : '') + (T.drinkT > 0 ? ' · 💧 drinking' : T.thirst > 65 ? ' · thirsty' : '') + (T.hunger > 75 ? ' · hungry' : '');
+      if (visible && T.state !== 'captured') ts += (T.injured ? ' · 🦵 limping' : '') + (T.drinkT > 0 ? ' · 💧 drinking' : T.thirst > 65 ? ' · thirsty' : '') + (T.hunger > 75 ? ' · hungry' : '') + (T.agit > 0.7 ? ' · 😾 enraged' : T.agit > 0.45 ? ' · agitated' : '') + (T.inWater ? ' · 🌊 in water' : '');
       if (T.dose > 0 && T.dose < 1 && T.state !== 'drowsy') { const left = Math.ceil(10 - (G.time - T.lastHit)); ts += left > 0 ? ` · ⏱ next dart ${left}s` : ' · 📉 dose falling!'; }
       $('#tstate').textContent = ts;
       // Dart range cue: green = full dose (≤15 m), amber = half (15–25 m), grey = out of range.

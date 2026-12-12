@@ -65,6 +65,14 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - **Never ends:** a win counts down into the next episode; a fail retries the same episode. Rank rises every 3 episodes. The daily rescue moved to its own menu button.
 - **Your name:** first launch asks for the player's name; it replaces "Vetri" in every line, order and headline.
 
+## v9: parkour, real tiger aggression, awards
+- **Parkour (inspired by Vector's moves):** run into a low obstacle for a speed, kong, lazy, dash, monkey, kash, reverse or double-kong vault. At a sprint you may get a front flip, side flip or screwdriver. Run into a compound wall for a wall climb › cat leap › roll. JUMP (or J) hops or flips on open ground. Trick names, style points and combos show on screen, and you can't be hit mid-trick, so a vault dodges a charge.
+- **Water:** rangers can wade and swim (slowly). Darts work on a swimming tiger at reduced effect. Raja leaves the water after cooling off, and a sedated Raja swims to the bank and lies down there.
+- **Tiger realism:** a lower-carried smaller head, a shoulder hump and deep chest, thick forelegs and heavy paws, a Bengal palette with narrow, broken, double-looped stripes, a short coat with rim light, ears that pin back, and fangs.
+- **Behaviour:** an agitation level (hunger, injury, closeness, darts, traffic) drives a snarl warning, then a pre-charge crouch and rump wiggle, then a bluff charge (stops short, roar, air swipe) or a real charge (paw strike). The tail lashes when he is angry.
+- **Award ceremony** after every successful hunt: a medal (Valour Medal, Forest Star, Night Hunter Shield, Ghost of Vandalur, Traceur Pin, Marksman Badge) with a press note. In the campaign it also gives a reward for the next episode (+6 darts, a jeep, +60 s, thermals, a drone).
+- Drama intros are about a third shorter, and the next episode starts after 6 s.
+
 ## Develop
 ```bash
 npm install

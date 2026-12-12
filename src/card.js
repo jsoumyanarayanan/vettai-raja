@@ -11,7 +11,7 @@ export function makeHeadline(r, tigerName) {
   return { main, sub: ex ? `${ex}; ${out}` : out };
 }
 function mapPlace(p = '') {
-  const s = p.toLowerCase();
+  const s = (p || '').toLowerCase(); // place can be null on an instant capture
   if (s.includes('otteri')) return 'lake'; if (s.includes('kilambakkam') || s.includes('kcbt')) return 'kcbt';
   if (s.includes('station')) return 'station'; if (s.includes('gst')) return 'gst'; if (s.includes('ring') || s.includes('orr')) return 'orr';
   if (s.includes('tea')) return 'teakadai'; if (s.includes('forest')) return 'forest'; if (s.includes('perungalathur')) return 'perungalathur';

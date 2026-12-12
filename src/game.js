@@ -14,7 +14,7 @@ import { Kit, TOOLS } from './kit.js';
 import { Cordon } from './cordon.js';
 import { inZoo } from './world.js';
 import { Nav, gatePoints } from './nav.js';
-import { episodeConfig, rankFor } from './campaign.js';
+import { episodeConfig, rankFor, REWARDS } from './campaign.js';
 import { makeRanger } from './ranger.js';
 import { t as tr } from './i18n.js';
 
@@ -58,6 +58,8 @@ export class Game {
     else if (cfg.mode === 'campaign') { M = episodeConfig(cfg.level); M.title = `Ep ${cfg.level} · ${rankFor(cfg.level)}`; }
     else M = this.huntConfig(cfg.seed);
     this.officer = cfg.officer || 'Ranger';
+    const reward = cfg.reward && REWARDS.find(x => x.id === cfg.reward);
+    if (reward && (reward.id === 'jeep' || reward.id === 'time')) reward.apply(M, this); // these shape the mission itself
     this.M = M; M.player = [...M.player]; M.tiger = [...M.tiger];
     const rnd = mulberry32(cfg.seed || 7);
     this.rnd = rnd;
@@ -98,6 +100,8 @@ export class Game {
     }
     if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
     this.kit.reset(this);
+    if (reward && reward.id !== 'jeep' && reward.id !== 'time') reward.apply(M, this); // after the kit reset, so it sticks
+    if (reward) this.rewardNote = reward.label;
     if (M.cordon) {
       // Start outside the cordon: walk the spawn outward until it is well clear of the zoo wall.
       const Z = MAP.zoo, zc = [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
@@ -122,7 +126,7 @@ export class Game {
     this.knownTiger = null; this.cutT = 0; this.firstTip = false;
     this.goalAt = null; this.thermalOn = false; this.gateHinted = false; this.gateOffer = false; this.nav.hide(); this.slowT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
     this.trail = [[Math.round(this.player.x), Math.round(this.player.z)]]; this.trailT = 0; // 1 Hz path for ghost challenges
-    Object.assign(this.stats, { usedPara: false, droneSeen: false, maxAlert: 0, thirstyCatch: false, collared: false });
+    Object.assign(this.stats, { tricks: 0, style: 0, usedPara: false, droneSeen: false, maxAlert: 0, thirstyCatch: false, collared: false });
     this.introT = M.tutorial || this.skipIntro ? 0 : M.escapeIntro ? 4.6 : 3.4; this.introLen = this.introT; this.burst = false;
     if (this.skipIntro && this.escapeCage) this.breakOut();
     if (this.introT) { this.hud.intro?.(M, this); sfx.roar(40); }
@@ -133,6 +137,7 @@ export class Game {
     setRain(this.env.rain);
     this.startLine = M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : this.bag('start');
     if (!this.introT) this.say('boss', this.startLine);
+    if (this.rewardNote) { this.hint('🎁 ' + this.rewardNote.replace('Reward: ', '').replace(' next episode', '')); this.rewardNote = null; }
     this.running = true; this.paused = false;
   }
 
@@ -223,7 +228,7 @@ export class Game {
   dropPug(x, z, yaw) { this.pugs.drop(x, z, yaw, this.time); }
   onRoar(t) { this.knownTiger = { x: t.x + (Math.random() - 0.5) * 20, z: t.z + (Math.random() - 0.5) * 20, t: this.time, kind: 'roar' }; this.hud.flashRoar(); }
   knockPlayer() {
-    const P = this.player; if (P.vehicle || P.knockT > 0) return;
+    const P = this.player; if (P.vehicle || P.knockT > 0 || P.trick) return; // a vault at the right moment dodges a charge
     P.knockT = 1.2; this.hud.hurt(); sfx.crash(); // never out of energy: a stumble, no health loss
     this.say('boss', 'Vetri thadukki vizhundhutaan! Ezhundhiru da! Avan fake charge dhaan pannaan.', true);
   }
@@ -776,7 +781,7 @@ export class Game {
     if (S.knockdowns === 0) score += 1500;
     score = Math.max(0, Math.round(score));
     const grade = score >= 10000 ? 'S' : score >= 8000 ? 'A' : score >= 5500 ? 'B' : 'C';
-    return { win: true, score, grade, time: used, darts: S.darts, hits: S.hits, peakStars: Math.min(5, Math.floor(this.peakPanic / 20)), damage: S.damage, knockdowns: S.knockdowns, perfect, place: S.place, usedBus: S.usedBus, usedAuto: S.usedAuto, rain: this.env.rain > 0.3, night: this.env.night, swim: !!this.M.swim, usedPara: S.usedPara, droneSeen: S.droneSeen, cordon: !!this.M.cordon, maxAlert: S.maxAlert, thirstyCatch: S.thirstyCatch, collared: S.collared, vehicles: S.vehiclesUsed.size, trail: this.trail };
+    return { win: true, score, grade, time: used, darts: S.darts, hits: S.hits, peakStars: Math.min(5, Math.floor(this.peakPanic / 20)), damage: S.damage, knockdowns: S.knockdowns, perfect, place: S.place, usedBus: S.usedBus, usedAuto: S.usedAuto, rain: this.env.rain > 0.3, night: this.env.night, swim: !!this.M.swim, tricks: S.tricks || 0, style: S.style || 0, usedPara: S.usedPara, droneSeen: S.droneSeen, cordon: !!this.M.cordon, maxAlert: S.maxAlert, thirstyCatch: S.thirstyCatch, collared: S.collared, vehicles: S.vehiclesUsed.size, trail: this.trail };
   }
 
   // ---------- Guidance, wheel, intro, ghost ----------
@@ -803,6 +808,14 @@ export class Game {
   }
   // Mission over: cut every loop at once (chase drums, engine, rain). Only the success sting and Raja's line remain.
   quiet() { setEngine(false); setIntensity(0); setRain(0); }
+  shake(a) { this.shakeT = Math.max(this.shakeT || 0, 0.4); this.shakeAmt = a; }
+  // Parkour tricks: name on screen, style points, combos within 2.5 s.
+  onTrick(name) {
+    const now = this.time || 0; this.combo = now - (this.lastTrickT ?? -9) < 2.5 ? (this.combo || 1) + 1 : 1; this.lastTrickT = now;
+    const pts = (name.includes('CLIMB') ? 250 : name.includes('FLIP') || name.includes('SCREW') || name.includes('GAINER') ? 200 : name === 'JUMP' ? 0 : 120) * this.combo;
+    this.stats.tricks = (this.stats.tricks || 0) + (name === 'JUMP' ? 0 : 1); this.stats.style = (this.stats.style || 0) + pts;
+    if (name !== 'JUMP') { this.hud.trick?.(name, pts, this.combo); sfx.whoosh?.(); }
+  }
   setWheel(on) { this.wheelOpen = on; this.hud.wheel?.(on); }
   // Real-time multiplier: the tool wheel slows the world (GTA-style), a full-dose dart gets a short slow-mo.
   timeScale(realDt) {

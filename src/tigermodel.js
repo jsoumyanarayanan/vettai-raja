@@ -14,7 +14,7 @@ function atlas() {
   // Body base: rufous spine → orange flanks → cream → white belly (u = 0.5 is belly).
   for (let x = 0; x < W; x++) {
     const d = Math.abs(x / W - 0.5);                     // 0 at belly, 0.5 at spine
-    const col = d < 0.1 ? [244, 238, 226] : d < 0.17 ? lerp3([244, 238, 226], [236, 170, 92], (d - 0.1) / 0.07) : lerp3([228, 132, 44], [196, 96, 28], (d - 0.17) / 0.33);
+    const col = d < 0.1 ? [242, 236, 222] : d < 0.18 ? lerp3([242, 236, 222], [230, 168, 96], (d - 0.1) / 0.08) : d < 0.4 ? lerp3([222, 120, 34], [196, 92, 22], (d - 0.18) / 0.22) : lerp3([196, 92, 22], [142, 58, 16], (d - 0.4) / 0.1); // cream belly → orange flanks → rusty spine
     g.fillStyle = `rgb(${col.map(Math.round)})`; g.fillRect(x, 0, 1, AT.body[1] * H);
   }
   // Face (last ~22% of body v): white cheeks, muzzle and eyebrow spots.
@@ -24,24 +24,27 @@ function atlas() {
   for (const ux of [0.16, 0.84]) { g.fillStyle = 'rgba(248,244,236,0.95)'; g.beginPath(); g.ellipse(ux * W, 0.468 * H, 22, 14, 0, 0, 7); g.fill(); }
   // Body stripes: tapered, wavy, sometimes forked, running from the spine down each flank.
   const stripe = (v, len, w, side, rr) => {
-    g.fillStyle = 'rgba(22,14,10,0.95)';
-    const steps = 22, pts = [];
+    g.fillStyle = 'rgba(12,8,6,0.97)';
+    const steps = 26, pts = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, u = side > 0 ? t * len : 1 - t * len;
       const vv = v + Math.sin(t * 5 + rr * 9) * 0.006 + (noise(t * 7, rr * 13) - 0.5) * 0.004 + t * t * 0.01 * (rr > 0.5 ? 1 : -1);
-      const ww = w * (1 - t * 0.85) * (0.7 + noise(t * 3, rr) * 0.6);
+      const ww = w * (1 - t * 0.9) * (0.45 + noise(t * 5, rr) * 0.9) * (noise(t * 11, rr * 3) < 0.12 ? 0.15 : 1); // irregular, sometimes broken
       pts.push([u * W, vv * H, ww * H]);
     }
     g.beginPath(); pts.forEach(([x, y, ww], i) => i ? g.lineTo(x, y - ww) : g.moveTo(x, y - ww));
     for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1] + pts[i][2]); g.closePath(); g.fill();
+    if (rr < 0.35) { // double loop: a second thin stripe beside the first, joined at the spine
+      g.beginPath(); pts.slice(0, 14).forEach(([x, y, ww], i) => { const yy = y + ww * 2.6 + 3; i ? g.lineTo(x, yy) : g.moveTo(x, yy); }); g.lineWidth = 2.2; g.strokeStyle = 'rgba(12,8,6,0.9)'; g.stroke();
+    }
     if (rr > 0.55) { // fork
       const k = 8 + Math.floor(rr * 6), [x, y, ww] = pts[k];
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + side * 30, y + ww * 3, x + side * 70, y + ww * 5 + 6); g.lineWidth = ww * 1.2; g.strokeStyle = 'rgba(22,14,10,0.9)'; g.stroke();
     }
   };
-  for (let v = 0.03; v < 0.405; v += 0.011 + r() * 0.01) for (const side of [1, -1]) {
-    if (r() < 0.12) continue;
-    stripe(v + (r() - 0.5) * 0.004, 0.26 + r() * 0.14, 0.004 + r() * 0.005, side, r());
+  for (let v = 0.03; v < 0.405; v += 0.008 + r() * 0.008) for (const side of [1, -1]) {
+    if (r() < 0.1) continue;
+    stripe(v + (r() - 0.5) * 0.004, 0.22 + r() * 0.2, 0.0028 + r() * 0.0042, side, r());
   }
   // Face: thin forehead marks at the crown, a few cheek stripes, white cheeks, chin and eyebrow spots.
   g.fillStyle = 'rgba(22,14,10,0.85)';
@@ -55,7 +58,7 @@ function atlas() {
     for (let x = 0; x < W; x++) { const inner = Math.abs(x / W - 0.25) < 0.1 || Math.abs(x / W - 0.75) < 0.1 ? 0.45 : 0; g.fillStyle = `rgb(${lerp3([222, 128, 44], [240, 222, 196], inner).map(Math.round)})`; g.fillRect(x, a * H, 1, (b - a) * H); }
     g.fillStyle = 'rgb(214,118,40)'; g.fillRect(0, a * H, W, (b - a) * 0.28 * H);
     for (let v = a + (b - a) * 0.2; v < b - 0.02; v += 0.007 + r() * 0.006) { g.fillStyle = 'rgba(22,14,10,0.9)'; const u0 = r() * 0.4, len = 0.1 + r() * 0.25; g.fillRect(u0 * W, v * H, len * W, 3 + r() * 4); g.fillRect((u0 + 0.5) * W, v * H, len * W * 0.8, 3 + r() * 3); }
-    const pg = g.createLinearGradient(0, (b - 0.025) * H, 0, b * H); pg.addColorStop(0, 'rgba(240,222,196,0)'); pg.addColorStop(1, 'rgba(240,222,196,1)'); g.fillStyle = pg; g.fillRect(0, (b - 0.025) * H, W, 0.025 * H);
+    const pg = g.createLinearGradient(0, (b - 0.02) * H, 0, b * H); pg.addColorStop(0, 'rgba(226,190,140,0)'); pg.addColorStop(1, 'rgba(226,190,140,0.55)'); g.fillStyle = pg; g.fillRect(0, (b - 0.025) * H, W, 0.025 * H);
   };
   legBand(AT.front); legBand(AT.hind);
   // Tail: orange with rings, black tip.
@@ -64,9 +67,9 @@ function atlas() {
   g.fillStyle = '#160e0a'; g.fillRect(0, (AT.tail[1] - 0.018) * H, W, 0.018 * H);
   g.fillStyle = 'rgb(242,236,224)'; g.fillRect(0, AT.jaw[0] * H, W, (AT.jaw[1] - AT.jaw[0]) * H);
   g.fillStyle = '#fff'; g.fillRect(0, 0.965 * H, W, 0.035 * H);
-  // Fur grain.
+  // Fur grain (soft, so the coat reads as fur rather than noise).
   const img = g.getImageData(0, 0, W, 0.96 * H), d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const n = (noise(i * 0.37, i * 0.11) - 0.5) * 26; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  for (let i = 0; i < d.length; i += 4) { const n = (noise(i * 0.37, i * 0.11) - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
   return t;
@@ -80,13 +83,15 @@ function furMaterial(map, shell, len) {
     sh.uniforms.uShell = { value: shell }; sh.uniforms.uLen = { value: len };
     sh.vertexShader = 'uniform float uShell; uniform float uLen;\n' + sh.vertexShader.replace('#include <skinning_vertex>',
       '#include <skinning_vertex>\n transformed += normalize(objectNormal) * uShell * uLen; transformed.y -= uShell * uShell * uLen * 0.35;');
-    sh.fragmentShader = 'uniform float uShell;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform float uShell;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.5);
+      gl_FragColor.rgb += rim * vec3(0.32, 0.2, 0.1) * (0.6 + uShell);`).replace('#include <map_fragment>', `#include <map_fragment>
       if (uShell > 0.0) {
         vec2 cell = floor(vMapUv * vec2(1400.0, 1400.0));
         float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        if (h < uShell * 0.95 + 0.04 || vMapUv.y > 0.965) discard;
+        if (h < uShell * 0.9 + 0.08 || vMapUv.y > 0.965) discard;
       }
-      diffuseColor.rgb *= mix(0.55, 1.05, uShell);`);
+      diffuseColor.rgb *= mix(0.72, 1.06, uShell);`);
   };
   m.customProgramCacheKey = () => 'fur' + shell.toFixed(3);
   return m;
@@ -97,7 +102,8 @@ export function makeRealTiger(quality) {
   ATLAS ||= atlas();
   const sk = makeSkeleton({
     root: [null, [0, 0.78, -0.55]], spine1: ['root', [0, 0.79, -0.15]], spine2: ['spine1', [0, 0.82, 0.3]],
-    neck: ['spine2', [0, 0.87, 0.62]], head: ['neck', [0, 0.93, 0.84]], jaw: ['head', [0, 0.85, 0.94]],
+    neck: ['spine2', [0, 0.85, 0.62]], head: ['neck', [0, 0.85, 0.85]], jaw: ['head', [0, 0.775, 0.95]],
+    earL: ['head', [0.1, 0.95, 0.79]], earR: ['head', [-0.1, 0.95, 0.79]],
     tail1: ['root', [0, 0.82, -0.82]], tail2: ['tail1', [0, 0.74, -1.06]], tail3: ['tail2', [0, 0.6, -1.3]], tail4: ['tail3', [0, 0.47, -1.52]], tail5: ['tail4', [0, 0.42, -1.76]],
     ...leg('L', 1), ...leg('R', -1),
   });
@@ -111,35 +117,35 @@ export function makeRealTiger(quality) {
   // Body from tail root to nose. f = belly sag (below), back = topline lift.
   const body = [
     [-0.9, 0.81, 0.1, 0.1, 0, [['root', 1]]], [-0.8, 0.8, 0.2, 0.22, 0, [['root', 1]]], [-0.64, 0.78, 0.26, 0.28, 0.02, [['root', 1]]],
-    [-0.42, 0.76, 0.245, 0.28, 0.06, [['root', 0.5], ['spine1', 0.5]]], [-0.16, 0.755, 0.23, 0.27, 0.16, [['spine1', 1]]],
-    [0.1, 0.775, 0.245, 0.31, 0.13, [['spine1', 0.4], ['spine2', 0.6]]], [0.32, 0.8, 0.27, 0.34, 0.08, [['spine2', 1]]],
-    [0.5, 0.845, 0.245, 0.3, 0.02, [['spine2', 0.8], ['neck', 0.2]]], [0.64, 0.885, 0.175, 0.185, 0, [['spine2', 0.3], ['neck', 0.7]]],
-    [0.74, 0.915, 0.16, 0.165, 0, [['neck', 0.5], ['head', 0.5]]], [0.82, 0.94, 0.175, 0.16, 0, [['head', 1]]],
-    [0.92, 0.94, 0.152, 0.142, 0, [['head', 1]]], [1.0, 0.915, 0.112, 0.105, 0.12, [['head', 1]]], [1.07, 0.895, 0.085, 0.078, 0.05, [['head', 1]]],
-    [1.12, 0.885, 0.058, 0.052, 0, [['head', 1]]], [1.145, 0.88, 0.02, 0.02, 0, [['head', 1]]],
-  ].map(([z, y, rx, ry, f, w]) => ({ p: [0, y, z], rx, ry, f, back: z > 0.8 ? 0.08 : 0, w, c: W }));
+    [-0.42, 0.765, 0.25, 0.29, 0.07, [['root', 0.5], ['spine1', 0.5]]], [-0.16, 0.76, 0.235, 0.29, 0.17, [['spine1', 1]]],
+    [0.1, 0.79, 0.255, 0.335, 0.15, [['spine1', 0.4], ['spine2', 0.6]]], [0.32, 0.83, 0.29, 0.38, 0.1, [['spine2', 1]]],
+    [0.46, 0.87, 0.255, 0.33, 0.04, [['spine2', 0.85], ['neck', 0.15]]], [0.6, 0.85, 0.185, 0.205, 0, [['spine2', 0.3], ['neck', 0.7]]],
+    [0.71, 0.845, 0.17, 0.175, 0, [['neck', 0.5], ['head', 0.5]]], [0.8, 0.862, 0.165, 0.152, 0, [['head', 1]]],
+    [0.9, 0.86, 0.148, 0.136, 0, [['head', 1]]], [0.98, 0.835, 0.118, 0.1, 0.1, [['head', 1]]], [1.05, 0.815, 0.094, 0.08, 0.05, [['head', 1]]],
+    [1.1, 0.806, 0.066, 0.056, 0, [['head', 1]]], [1.125, 0.8, 0.022, 0.022, 0, [['head', 1]]],
+  ].map(([z, y, rx, ry, f, w]) => ({ p: [0, y, z], rx, ry, f, back: z > 0.78 ? 0.07 : z > 0.4 && z < 0.55 ? 0.03 : 0, w, c: W })); // forehead + shoulder-blade hump
   P.push(tube(sk, body, { seg: 26, sub: 3, v0: AT.body[0], v1: AT.body[1] }));
   // Lower jaw.
   P.push(tube(sk, [
-    { p: [0, 0.86, 0.9], rx: 0.09, ry: 0.05, w: [['jaw', 1]], c: W }, { p: [0, 0.845, 1.0], rx: 0.075, ry: 0.04, w: [['jaw', 1]], c: W },
-    { p: [0, 0.84, 1.08], rx: 0.05, ry: 0.03, w: [['jaw', 1]], c: W }, { p: [0, 0.84, 1.11], rx: 0.02, ry: 0.015, w: [['jaw', 1]], c: W },
+    { p: [0, 0.78, 0.9], rx: 0.095, ry: 0.05, w: [['jaw', 1]], c: W }, { p: [0, 0.765, 1.0], rx: 0.08, ry: 0.04, w: [['jaw', 1]], c: W },
+    { p: [0, 0.76, 1.07], rx: 0.055, ry: 0.03, w: [['jaw', 1]], c: W }, { p: [0, 0.76, 1.1], rx: 0.022, ry: 0.015, w: [['jaw', 1]], c: W },
   ], { seg: 14, v0: AT.jaw[0], v1: AT.jaw[1] }));
   const V = [0, 0, 1];
   for (const [s, x] of [['L', 1], ['R', -1]]) {
     P.push(tube(sk, [
       { p: [x * 0.12, 0.86, 0.42], rx: 0.09, ry: 0.11, w: [['spine2', 0.5], ['scap' + s, 0.5]], c: W },
-      { p: [x * 0.18, 0.66, 0.47], rx: 0.1, ry: 0.12, w: [['hum' + s, 1]], c: W },
-      { p: [x * 0.175, 0.42, 0.42], rx: 0.072, ry: 0.088, w: [['hum' + s, 0.5], ['rad' + s, 0.5]], c: W },
-      { p: [x * 0.17, 0.24, 0.43], rx: 0.062, ry: 0.07, w: [['rad' + s, 1]], c: W },
-      { p: [x * 0.17, 0.11, 0.44], rx: 0.058, ry: 0.06, w: [['rad' + s, 0.5], ['fpaw' + s, 0.5]], c: W },
+      { p: [x * 0.18, 0.66, 0.47], rx: 0.115, ry: 0.14, w: [['hum' + s, 1]], c: W },
+      { p: [x * 0.175, 0.42, 0.42], rx: 0.088, ry: 0.1, w: [['hum' + s, 0.5], ['rad' + s, 0.5]], c: W },
+      { p: [x * 0.17, 0.24, 0.43], rx: 0.078, ry: 0.084, w: [['rad' + s, 1]], c: W },
+      { p: [x * 0.17, 0.11, 0.44], rx: 0.07, ry: 0.07, w: [['rad' + s, 0.5], ['fpaw' + s, 0.5]], c: W },
     ], { seg: 14, up: V, capStart: false, capEnd: false, v0: AT.front[0], v1: AT.front[1] }));
     P.push(tube(sk, [
-      { p: [x * 0.17, 0.065, 0.38], rx: 0.07, ry: 0.05, w: [['fpaw' + s, 1]], c: W }, { p: [x * 0.17, 0.058, 0.47], rx: 0.09, ry: 0.06, w: [['fpaw' + s, 1]], c: W },
-      { p: [x * 0.17, 0.045, 0.55], rx: 0.07, ry: 0.04, w: [['fpaw' + s, 1]], c: W }, { p: [x * 0.17, 0.04, 0.58], rx: 0.02, ry: 0.02, w: [['fpaw' + s, 1]], c: W },
-    ], { seg: 12, v0: AT.front[1] - 0.004, v1: AT.front[1] - 0.002 }));
+      { p: [x * 0.17, 0.07, 0.38], rx: 0.085, ry: 0.06, w: [['fpaw' + s, 1]], c: W }, { p: [x * 0.17, 0.06, 0.48], rx: 0.094, ry: 0.06, w: [['fpaw' + s, 1]], c: W },
+      { p: [x * 0.17, 0.048, 0.56], rx: 0.085, ry: 0.045, w: [['fpaw' + s, 1]], c: W }, { p: [x * 0.17, 0.04, 0.6], rx: 0.024, ry: 0.02, w: [['fpaw' + s, 1]], c: W },
+    ], { seg: 12, v0: AT.front[1] - 0.016, v1: AT.front[1] - 0.006 })); // tawny toes
     P.push(tube(sk, [
       { p: [x * 0.11, 0.8, -0.56], rx: 0.12, ry: 0.17, w: [['root', 0.5], ['fem' + s, 0.5]], c: W },
-      { p: [x * 0.175, 0.62, -0.48], rx: 0.12, ry: 0.17, w: [['fem' + s, 1]], c: W },
+      { p: [x * 0.175, 0.62, -0.48], rx: 0.13, ry: 0.19, w: [['fem' + s, 1]], c: W },
       { p: [x * 0.18, 0.45, -0.42], rx: 0.075, ry: 0.09, w: [['fem' + s, 0.5], ['tib' + s, 0.5]], c: W },
       { p: [x * 0.175, 0.32, -0.55], rx: 0.06, ry: 0.07, w: [['tib' + s, 1]], c: W },
       { p: [x * 0.17, 0.22, -0.66], rx: 0.05, ry: 0.06, w: [['tib' + s, 0.5], ['meta' + s, 0.5]], c: W },
@@ -148,18 +154,24 @@ export function makeRealTiger(quality) {
     P.push(tube(sk, [
       { p: [x * 0.17, 0.06, -0.68], rx: 0.06, ry: 0.045, w: [['hpaw' + s, 1]], c: W }, { p: [x * 0.17, 0.052, -0.6], rx: 0.078, ry: 0.055, w: [['hpaw' + s, 1]], c: W },
       { p: [x * 0.17, 0.042, -0.52], rx: 0.06, ry: 0.036, w: [['hpaw' + s, 1]], c: W }, { p: [x * 0.17, 0.04, -0.5], rx: 0.02, ry: 0.02, w: [['hpaw' + s, 1]], c: W },
-    ], { seg: 12, v0: AT.hind[1] - 0.004, v1: AT.hind[1] - 0.002 }));
+    ], { seg: 12, v0: AT.hind[1] - 0.016, v1: AT.hind[1] - 0.006 }));
     // Ears: black backs, white spot ("false eyes"), pale inner.
-    P.push(blob(sk, 'head', [x * 0.105, 1.06, 0.8], [0.05, 0.05, 0.018], 0x1a120d, { seg: 10 }));
-    P.push(blob(sk, 'head', [x * 0.105, 1.06, 0.79], [0.022, 0.02, 0.012], 0xf2ece0, { seg: 8 }));
-    P.push(blob(sk, 'head', [x * 0.1, 1.055, 0.815], [0.035, 0.035, 0.01], 0xe8d6c0, { seg: 8 }));
-    // Eyes: amber iris, black pupil, dark rim.
-    P.push(blob(sk, 'head', [x * 0.08, 0.99, 1.0], [0.032, 0.024, 0.02], 0x120b07, { seg: 10 }));
-    P.push(blob(sk, 'head', [x * 0.081, 0.991, 1.014], [0.025, 0.019, 0.012], 0xe0a81e, { seg: 10 }));
-    P.push(blob(sk, 'head', [x * 0.082, 0.991, 1.025], [0.007, 0.013, 0.005], 0x050302, { seg: 8 }));
+    const ear = 'ear' + s;
+    P.push(blob(sk, ear, [x * 0.1, 0.975, 0.79], [0.046, 0.046, 0.016], 0x1a120d, { seg: 10 }));
+    P.push(blob(sk, ear, [x * 0.1, 0.975, 0.78], [0.02, 0.019, 0.011], 0xf2ece0, { seg: 8 }));
+    P.push(blob(sk, ear, [x * 0.096, 0.97, 0.803], [0.032, 0.032, 0.009], 0xe8d6c0, { seg: 8 }));
+    // Eyes: deep-set amber iris, black pupil, dark rim, white brow spot.
+    P.push(blob(sk, 'head', [x * 0.078, 0.9, 1.0], [0.032, 0.022, 0.02], 0x120b07, { seg: 10 }));
+    P.push(blob(sk, 'head', [x * 0.079, 0.901, 1.013], [0.024, 0.016, 0.012], 0xd99a1a, { seg: 10 }));
+    P.push(blob(sk, 'head', [x * 0.08, 0.901, 1.024], [0.006, 0.012, 0.005], 0x050302, { seg: 8 }));
+    P.push(blob(sk, 'head', [x * 0.07, 0.935, 0.99], [0.026, 0.012, 0.012], 0xf3eee4, { seg: 8 }));
+    // Canines: upper on the head, lower on the jaw; seen when he snarls.
+    P.push(blob(sk, 'head', [x * 0.034, 0.765, 1.07], [0.009, 0.03, 0.009], 0xf3eadb, { seg: 6 }));
+    P.push(blob(sk, 'jaw', [x * 0.03, 0.78, 1.06], [0.008, 0.022, 0.008], 0xf3eadb, { seg: 6 }));
   }
-  P.push(blob(sk, 'head', [0, 0.905, 1.135], [0.034, 0.022, 0.016], 0xa45a52, { seg: 10 })); // nose leather
-  P.push(blob(sk, 'head', [0, 0.87, 1.11], [0.07, 0.035, 0.03], 0xf6f2ea, { seg: 10 }));     // white whisker pads
+  P.push(blob(sk, 'head', [0, 0.818, 1.12], [0.036, 0.022, 0.016], 0x9e5a50, { seg: 10 })); // nose leather
+  P.push(blob(sk, 'head', [0, 0.785, 1.095], [0.075, 0.035, 0.03], 0xf6f2ea, { seg: 10 }));   // white whisker pads
+  P.push(blob(sk, 'jaw', [0, 0.785, 1.0], [0.065, 0.014, 0.08], 0x4a1416, { seg: 10 }));        // mouth and tongue
   const tailRings = [[0, 0.82, -0.82, 0.075], [0, 0.74, -1.06, 0.06], [0, 0.6, -1.3, 0.052], [0, 0.47, -1.52, 0.046], [0, 0.42, -1.76, 0.042], [0, 0.42, -1.86, 0.03], [0, 0.42, -1.9, 0.01]];
   const tb = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tail5', 'tail5'];
   P.push(tube(sk, tailRings.map(([x, y, z, rr], i) => ({ p: [x, y, z], rx: rr, ry: rr, w: [[tb[i], 1]], c: W })), { seg: 10, capStart: false, v0: AT.tail[0], v1: AT.tail[1] }));
@@ -168,17 +180,17 @@ export function makeRealTiger(quality) {
   const root = new THREE.Group();
   const base = new THREE.SkinnedMesh(geo, furMaterial(ATLAS, 0, 0)); base.add(sk.root);
   const skel = new THREE.Skeleton(sk.list); base.bind(skel); base.castShadow = true; base.frustumCulled = false; root.add(base);
-  const shells = quality?.low ? 5 : 10, furLen = 0.028;
+  const shells = quality?.low ? 5 : 8, furLen = 0.017; // short coat: a smooth silhouette, not a fuzzy halo
   for (let i = 1; i <= shells; i++) {
     const s = new THREE.SkinnedMesh(geo, furMaterial(ATLAS, i / shells, furLen)); s.bind(skel, base.bindMatrix); s.frustumCulled = false; s.renderOrder = 1 + i; root.add(s);
   }
   // Whiskers.
   const wp = [];
-  for (const x of [-1, 1]) for (let i = 0; i < 6; i++) { const y = 0.86 + i * 0.008, z = 1.1; wp.push(x * 0.05, y, z, x * (0.2 + i * 0.01), y + (i - 2.5) * 0.02, z - 0.06); }
+  for (const x of [-1, 1]) for (let i = 0; i < 6; i++) { const y = 0.775 + i * 0.008, z = 1.085; wp.push(x * 0.05, y, z, x * (0.2 + i * 0.01), y + (i - 2.5) * 0.02, z - 0.06); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
   const whiskers = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0xf4f0e8, transparent: true, opacity: 0.8 }));
   whiskers.position.sub(sk.bones.head.userData.rest); sk.bones.head.add(whiskers);
-  root.scale.setScalar(1.22);
+  root.scale.setScalar(1.3); // ~3 m nose to tail tip, like an adult male Bengal
 
   // ---------- Gait engine ----------
   const B = sk.bones;
@@ -196,7 +208,8 @@ export function makeRealTiger(quality) {
     phase = (phase + dt * (moving ? 0.4 + speed * gait.hz : 0)) % 1;
     const lying = state === 'captured' || (state === 'drowsy' && opts.drowsyT > 8);
     lie += ((lying ? 1 : 0) - lie) * Math.min(1, dt * 2);
-    crouch += ((state === 'stalk' ? 1 : 0) - crouch) * Math.min(1, dt * 4);
+    const agit = opts.agit || 0, snarl = state === 'warn' || opts.snarl, bunch = state === 'bunch', swipe = opts.swipe || 0;
+    crouch += ((state === 'stalk' || bunch ? 1 : state === 'warn' ? 0.55 : 0) - crouch) * Math.min(1, dt * 5);
     const gal = gait === GAITS.gallop && moving ? 1 : 0;
     // Legs.
     for (const s of ['L', 'R']) for (const fr of ['F', 'H']) {
@@ -217,21 +230,25 @@ export function makeRealTiger(quality) {
     }
     // Spine: gallop flexion/extension, walk lateral sway, breathing.
     const cyc = Math.sin(phase * Math.PI * 2), breath = Math.sin(t * (lying ? 1.2 : 2.2)) * (lying ? 0.03 : 0.012);
-    rot(B.root, gal * cyc * 0.1, moving && !gal ? cyc * 0.06 : 0, lie * 1.25, k);
+    rot(B.root, gal * cyc * 0.1 - swipe * 0.35, (moving && !gal ? cyc * 0.06 : 0) + (bunch ? Math.sin(t * 16) * 0.07 : 0), lie * 1.25, k); // pre-charge rump wiggle, rear-up for a swipe
     rot(B.spine1, -gal * cyc * 0.14 + breath, moving && !gal ? -cyc * 0.05 : 0, 0, k);
     rot(B.spine2, gal * cyc * 0.08 - breath, 0, 0, k);
     const limpDip = opts.limp && moving ? Math.max(0, Math.sin((phase + GAITS.walk.off.LF) * Math.PI * 2)) * 0.035 : 0;
-    B.root.position.y = 0.78 - limpDip - crouch * 0.17 - lie * 0.42 + (moving ? Math.abs(Math.cos(phase * Math.PI * 2)) * (0.02 + gal * 0.07) : 0);
+    B.root.position.y = 0.78 - limpDip - crouch * 0.2 - lie * 0.42 + swipe * 0.12 + (moving ? Math.abs(Math.cos(phase * Math.PI * 2)) * (0.02 + gal * 0.07) : 0);
+    if (swipe > 0) { rot(B.humL, -1.6 * swipe, 0, -0.3 * swipe, 1); rot(B.radL, 0.9 * swipe, 0, 0, 1); rot(B.fpawL, -0.6 * swipe, 0, 0, 1); } // the paw strike
     // Head and neck: stabilised, low when stalking, looks at the player, drooping when drowsy.
     const drowsy = state === 'drowsy' && !lying;
-    rot(B.neck, (opts.drink ? 0.9 : 0) + crouch * 0.35 + (drowsy ? 0.45 + Math.sin(t * 2) * 0.15 : 0) - (opts.roar ? 0.35 : 0) + lie * 0.25, (opts.lookYaw || 0) * 0.5, 0, k);
-    rot(B.head, (moving ? -cyc * 0.05 * (1 + gal) : 0) + (drowsy ? 0.2 : 0) + lie * 0.3, (opts.lookYaw || 0) * 0.4, lie * -0.6, k);
-    jaw += ((opts.roar ? 0.7 : state === 'charge' ? 0.45 : gal ? 0.15 + Math.max(0, cyc) * 0.1 : 0.02) - jaw) * Math.min(1, dt * 12);
+    rot(B.neck, (opts.drink ? 0.9 : 0) + crouch * 0.35 + agit * 0.22 - swipe * 0.5 + (drowsy ? 0.45 + Math.sin(t * 2) * 0.15 : 0) - (opts.roar ? 0.35 : 0) + lie * 0.25, (opts.lookYaw || 0) * 0.5, 0, k);
+    rot(B.head, (moving ? -cyc * 0.05 * (1 + gal) : 0) + (drowsy ? 0.2 : 0) + lie * 0.3 - (snarl ? 0.18 : 0), (opts.lookYaw || 0) * 0.4, lie * -0.6, k);
+    jaw += ((opts.roar ? 0.72 : snarl ? 0.34 + Math.sin(t * 22) * 0.04 : state === 'charge' ? 0.5 : gal ? 0.15 + Math.max(0, cyc) * 0.1 : 0.02) - jaw) * Math.min(1, dt * 12);
+    // Ears pin back flat when he is agitated or snarling.
+    const flat = Math.min(1, agit * 0.9 + (snarl || state === 'charge' ? 0.6 : 0));
+    rot(B.earL, -flat * 1.1, 0, flat * 0.5, k); rot(B.earR, -flat * 1.1, 0, -flat * 0.5, k);
     rot(B.jaw, jaw, 0, 0, 1);
     // Tail: lagging wave; high in gallop, low twitching tip when stalking, limp when lying.
     const tails = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5'];
     tails.forEach((n, i) => {
-      const lag = Math.sin(t * (moving ? 3 : 1.4) - i * 0.7) * (0.08 + i * 0.04) * (1 - lie * 0.8);
+      const lag = Math.sin(t * (moving ? 3 : 1.4) * (1 + agit * 2.6) - i * 0.7) * (0.08 + i * 0.04) * (1 + agit * 1.6) * (1 - lie * 0.8); // an angry tail lashes
       const lift = i === 0 ? (gal ? -0.5 : -0.1) + crouch * 0.25 + lie * 0.3 : (crouch && i === 4 ? Math.sin(t * 9) * 0.5 : 0.04 * i);
       rot(B[n], lift, lag, 0, k);
     });

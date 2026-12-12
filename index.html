@@ -296,6 +296,13 @@ h1 span { color: transparent; background: linear-gradient(90deg, #ff3d8b, #ff9a4
 @keyframes subIn { from { opacity: 0; } }
 /* Cutscenes: hide the HUD like GTA does */
 body.cut #hud > :not(#bubbles):not(#slowmo), body.cut #controls > :not(#intro) { visibility: hidden; }
+#btnJump { width: 58px; height: 58px; right: calc(188px + var(--safe-r)); bottom: calc(160px + var(--safe-b)); font-size: 13px; border-color: rgba(255,210,63,.9) !important; }
+body:not(.touch) #btnJump { display: none; }
+#trick { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; }
+#trick b { display: block; white-space: nowrap; font: 400 clamp(20px, 3.6vw, 36px) var(--title-font); font-style: italic; letter-spacing: .02em; color: #fff; text-shadow: 0 3px 0 #000, 0 0 16px rgba(255,210,63,.6); }
+#trick span { font: 700 15px var(--hud-font); letter-spacing: .12em; color: #ffd23f; text-shadow: 0 1px 2px #000; }
+#trick.show { animation: trickIn 1.4s ease-out; }
+@keyframes trickIn { 0% { opacity: 0; transform: translateX(-50%) scale(1.6) skewX(-8deg); } 12% { opacity: 1; transform: translateX(-50%) scale(1) skewX(-8deg); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px) skewX(-8deg); } }
 @keyframes keysOut { to { opacity: 0; visibility: hidden; } }
 .row .big { font-size: 13px; letter-spacing: .03em; padding: 11px 12px; }
 #menu .card { width: min(520px, 92vw); }
@@ -324,10 +331,11 @@ body.cut #hud > :not(#bubbles):not(#slowmo), body.cut #controls > :not(#intro) {
     <div id="pip" class="hidden"><div id="pipTxt"></div></div>
     <div id="bubbles"></div>
     <div id="slowmo"></div>
+    <div id="trick"></div>
     <div id="toast" class="hidden" aria-live="polite"></div>
     <div id="popup" class="hidden" aria-live="polite"></div>
     <div id="vehInfo"></div>
-    <div id="keys">WASD move · Shift sprint · drag to look · follow the pink route<br>Space/click dart · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · X tool wheel · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
+    <div id="keys">WASD move · Shift sprint · drag to look · follow the pink route<br>Space/click dart · J jump/vault (run into walls to climb) · F net · B bait · E vehicle · V call jeep · C sneak · Q drone scan · X tool wheel · 1–0 tools (7 parachute · 8 recon drone · 9 tracker dart · 0 smoke) · H horn · R reload · M map · P pause</div>
     <div id="roar"></div><div id="hurt"></div><div id="hitm"></div>
   </div>
   <div id="controls" class="hidden">
@@ -343,6 +351,7 @@ body.cut #hud > :not(#bubbles):not(#slowmo), body.cut #controls > :not(#intro) {
     <button class="btn" id="btnCall" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
     <button class="btn hidden" id="btnSneak" data-act="sneak" aria-label="Sneak">🤫</button>
     <button class="btn hidden" id="btnGate" data-act="gate">🪪 Ranger entry</button>
+    <button class="btn" id="btnJump" data-act="jump" aria-label="Jump / vault">JUMP</button>
     <button class="btn" id="btnTools" data-act="tools" aria-label="Tool wheel">🧰</button>
     <div id="wheelBack" class="hidden" data-act="tools"></div>
     <div id="toolbar"><div id="wheelLabel">TOOLS</div>

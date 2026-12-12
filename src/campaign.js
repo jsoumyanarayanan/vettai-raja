@@ -132,6 +132,26 @@ export function episodeConfig(n) {
   return M;
 }
 
+// Rewards that carry into the next episode.
+export const REWARDS = [
+  { id: 'darts', label: 'Reward: +6 darts next episode', apply: (M, G) => { G.player.reserve += 6; } },
+  { id: 'jeep', label: 'Reward: a forest jeep waits at your next start', apply: M => { M.startVehicle = 'jeep'; } },
+  { id: 'time', label: 'Reward: +60 seconds on the next clock', apply: M => { M.timer += 60; } },
+  { id: 'thermal', label: 'Reward: +2 thermal goggles next episode', apply: (M, G) => { G.player.kit.thermal += 2; } },
+  { id: 'drone', label: 'Reward: +1 recon drone next episode', apply: (M, G) => { G.player.kit.fpv += 1; } },
+];
+// The medal and press note after a successful hunt.
+export function awardFor(r, ctx) {
+  const name = ctx.officer, rank = ctx.rank ? ctx.rank + ' ' : '';
+  let medal = r.grade === 'S' ? ['Vandalur Valour Medal', '🐯', ''] : r.grade === 'A' ? ['Forest Star', '⭐', 'silver'] : ['Commendation Certificate', '📜', 'bronze'];
+  if (ctx.boss) medal = ['Night Hunter Shield', '🌙', ''];
+  else if (ctx.cordon && r.maxAlert < 60) medal = ['Ghost of Vandalur', '👻', ''];
+  else if ((r.tricks || 0) >= 5) medal = ['Traceur Pin', '🤸', 'silver'];
+  else if (r.darts > 0 && r.hits === r.darts && r.hits >= 3) medal = ['Marksman Badge', '🎯', 'silver'];
+  const text = `${rank}${name} safely recaptured ${ctx.tiger}${ctx.place ? ' near ' + ctx.place : ''} in ${ctx.time}, with ${r.hits || 0} darts on target${(r.tricks || 0) ? ' and ' + r.tricks + ' parkour moves' : ''}. No person and no animal was harmed. The Department awards the officer the ${medal[0]}.`;
+  return { type: 'award', title: medal[0].toUpperCase(), icon: medal[1], tier: medal[2], text, reward: ctx.reward?.label };
+}
+
 // Drama beats shown before the episode. prev = summary of the last episode (or null).
 export function episodeStory(n, M, prev, names) {
   const r = mulberry32(n * 131 + 7);
@@ -146,15 +166,15 @@ export function episodeStory(n, M, prev, names) {
     beats.push(pick(r, [
       { type: 'tv', head: fill('{T} ESCAPES AGAIN', v), anchor: fill(pick(r, ANCHOR) + ' ' + incident, v), ticker: [...TICKER].sort(() => r() - 0.5).slice(0, 5).map(s => fill(s, v)) },
       { type: 'cctv', cam: 'CAM ' + (10 + Math.floor(r() * 80)) + ' · RESCUE CENTRE', clock: `0${1 + Math.floor(r() * 4)}:${10 + Math.floor(r() * 49)}:${10 + Math.floor(r() * 49)}`, text: fill(incident, v) },
-      { type: 'chat', group: 'Vandalur Residents 🙏', msgs: [['Night Guard', fill(incident, v)], ...[...CHAT].sort(() => r() - 0.5).slice(0, 4).map(([a, b]) => [a, fill(b, v)])] },
+      { type: 'chat', group: 'Vandalur Residents 🙏', msgs: [['Night Guard', fill(incident, v)], ...[...CHAT].sort(() => r() - 0.5).slice(0, 3).map(([a, b]) => [a, fill(b, v)])] },
     ]));
   } else {
     beats.push({ type: 'tv', head: fill('{T} GIVES RANGER THE SLIP', v), anchor: fill(`${prev?.officer || v.o} came close${prev?.place ? ' near ' + prev.place : ''}, but {t} was gone by dawn. The department says the hunt resumes tonight.`, v), ticker: [...TICKER].sort(() => r() - 0.5).slice(0, 4).map(s => fill(s, v)) });
   }
   // Middle beat: the city reacts (press meet or the residents' group), from episode 2 on.
   if (n > 1) beats.push(r() < 0.5
-    ? { type: 'press', speaker: 'Forest Department Spokesperson', statement: fill(`${pick(r, SIGHT)} Teams are moving in. We ask everyone near {p} to stay indoors.`, v), qa: [...PRESS].sort(() => r() - 0.5).slice(0, 3).map(([q, a]) => [fill(q, v), fill(a, v)]) }
-    : { type: 'chat', group: 'Vandalur Residents 🙏', msgs: [...CHAT].sort(() => r() - 0.5).slice(0, 5).map(([a, b]) => [a, fill(b, v)]) });
+    ? { type: 'press', speaker: 'Forest Department Spokesperson', statement: fill(`${pick(r, SIGHT)} Teams are moving in. We ask everyone near {p} to stay indoors.`, v), qa: [...PRESS].sort(() => r() - 0.5).slice(0, 2).map(([q, a]) => [fill(q, v), fill(a, v)]) }
+    : { type: 'chat', group: 'Vandalur Residents 🙏', msgs: [...CHAT].sort(() => r() - 0.5).slice(0, 4).map(([a, b]) => [a, fill(b, v)]) });
   // Last beat: the superior's order, which is also the briefing.
   beats.push({ type: 'order', no: `${n}/OKR/2026`, to: `${v.r} ${v.o}`, subject: fill(`Recapture of {t}, last seen near {p}`, v),
     points: ['Capture alive: dart to full dose, then net.', `Conditions: ${M.twists.map(t => t.name).join(', ') || 'clear'}.`, `Time allotted: ${v.min} minutes.`, ...(M.escape ? ['He must NOT reach Perungalathur.'] : []), ...(M.cordon ? ['Stay out of sight of the police cordon.'] : [])],

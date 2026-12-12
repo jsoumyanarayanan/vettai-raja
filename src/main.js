@@ -12,7 +12,7 @@ import { makeCard, makeHeadline, shareCard, cardBlob } from './card.js';
 import { t, setLang, lang, applyStatic } from './i18n.js';
 import { BADGES, awardBadges, badgeCount } from './badges.js';
 import { Clip } from './clip.js';
-import { episodeConfig, episodeStory, rankFor } from './campaign.js';
+import { episodeConfig, episodeStory, rankFor, awardFor, REWARDS } from './campaign.js';
 import { playStory } from './cinema.js';
 
 const $ = s => document.querySelector(s);
@@ -174,7 +174,7 @@ function ensureName(cb) { if (store.get('officer', '')) return cb(); helloNext =
 async function playEpisode(n) {
   const M = episodeConfig(n), story = episodeStory(n, M, camp().prev, { tiger: tigerName(), officer: officerName() });
   show(null); await playStory(story);
-  run({ mode: 'campaign', level: n });
+  const C = camp(); run({ mode: 'campaign', level: n, reward: C.level === n ? C.reward : null });
 }
 // Keep the newspaper photo small in storage.
 function shrink(url, w = 480) {
@@ -209,8 +209,12 @@ let runAgain = null;
 
 // ---------- End of run ----------
 async function onEnd(r) {
-  hud.hide(); show('#result');
+  hud.hide();
   const cfg = game.cfg; lastCfg = cfg; const name = tigerName();
+  // After a successful hunt: medal and press note, plus a reward that carries into the next episode.
+  const reward = r.win && cfg.mode === 'campaign' ? REWARDS[cfg.level % REWARDS.length] : null;
+  if (r.win) await playStory({ title: 'Award ceremony', beats: [awardFor(r, { officer: officerName(), rank: cfg.mode === 'campaign' ? rankFor(cfg.level) : '', tiger: name, place: game.M.place || game.stats.place || '', time: fmtTime(r.time), boss: game.M.boss, cordon: !!game.M.cordon, reward })] });
+  show('#result');
   $('#resFact').textContent = pick(FACTS);
   const isHunt = cfg.mode === 'hunt';
   clearInterval(nextTimer);
@@ -219,7 +223,7 @@ async function onEnd(r) {
   $('#btnRetry').textContent = cfg.mode === 'campaign' ? `↻ Retry Episode ${cfg.level}` : t('res.retry');
   if (cfg.mode === 'campaign') {
     const C = camp(), place = game.M.place || '';
-    if (r.win) { C.level = cfg.level + 1; C.total = (C.total || 0) + r.score; C.prev = { win: true, place, time: fmtTime(r.time), officer: officerName(), photo: await shrink(r.snapshot) }; }
+    if (r.win) { C.level = cfg.level + 1; C.reward = reward?.id || null; C.total = (C.total || 0) + r.score; C.prev = { win: true, place, time: fmtTime(r.time), officer: officerName(), photo: await shrink(r.snapshot) }; }
     else C.prev = { win: false, place, officer: officerName(), photo: C.prev?.photo || null };
     store.set('campaign', C);
   }
@@ -259,7 +263,7 @@ async function onEnd(r) {
   const promoted = cfg.mode === 'campaign' && rankFor(cfg.level + 1) !== rankFor(cfg.level);
   $('#resSmall').textContent = `Rescue +${r.score.toLocaleString('en-IN')} · Grade ${r.grade}` + (promoted ? ` · PROMOTED: ${rankFor(cfg.level + 1)}` : '');
   if (cfg.mode === 'campaign') { // the story keeps going: next episode starts by itself unless you stay to share
-    let n = 12; const lab = () => { $('#btnNext').textContent = `▶ Episode ${cfg.level + 1} in ${n}s`; }; lab();
+    let n = 6; const lab = () => { $('#btnNext').textContent = `▶ Episode ${cfg.level + 1} in ${n}s`; }; lab();
     nextTimer = setInterval(() => { if (--n <= 0) { clearInterval(nextTimer); playEpisode(cfg.level + 1); } else lab(); }, 1000);
     $('#result').addEventListener('pointerdown', e => { if (!e.target.closest('#btnNext')) { clearInterval(nextTimer); $('#btnNext').textContent = `▶ Episode ${cfg.level + 1}`; } }, { once: true });
   }

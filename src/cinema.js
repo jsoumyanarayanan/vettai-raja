@@ -50,7 +50,7 @@ const CSS = `
 .cctv .hud { position: absolute; left: 12px; top: 10px; font: 600 14px ui-monospace, monospace; color: #9f9; } .cctv .rec { color: #f33; animation: blink 1s infinite; }
 .cctv .clk { position: absolute; right: 12px; top: 10px; font: 600 16px ui-monospace, monospace; color: #9f9; }
 .cctv .fence { position: absolute; left: 0; right: 0; bottom: 18%; height: 30%; background: repeating-linear-gradient(90deg, rgba(160,255,160,.25) 0 3px, transparent 3px 26px); }
-.cctv .cat { position: absolute; bottom: 20%; font-size: 15vmin; filter: grayscale(1) brightness(1.6) sepia(1) hue-rotate(70deg); animation: prowl 5s linear forwards; transform: scaleX(-1); }
+.cctv .cat { position: absolute; bottom: 20%; font-size: 15vmin; filter: grayscale(1) brightness(1.6) sepia(1) hue-rotate(70deg); animation: prowl 4s linear forwards; transform: scaleX(-1); }
 .cctv .txt { position: absolute; left: 12px; right: 12px; bottom: 12px; font: 500 clamp(14px, 2vw, 18px) ui-monospace, monospace; color: #cfc; background: rgba(0,0,0,.5); padding: 6px 8px; }
 /* WhatsApp */
 .chat { background: #0b141a; }
@@ -66,6 +66,20 @@ const CSS = `
 .order .ln { font-size: clamp(13px, 1.9vw, 16px); line-height: 1.45; white-space: pre-wrap; min-height: 9em; }
 .order .stamp { position: absolute; right: 26px; top: 46px; border: 4px solid #c11; color: #c11; font: 900 28px system-ui; padding: 2px 10px; transform: rotate(-12deg) scale(3); opacity: 0; letter-spacing: .1em; animation: stamp .35s 1.6s forwards; }
 .order .boss { color: #fff; background: #c11; position: absolute; left: 26px; top: -14px; padding: 2px 10px; font: 700 12px system-ui; letter-spacing: .15em; }
+/* Award ceremony */
+.award { background: radial-gradient(ellipse at 30% 50%, #3a2a08, #0b0905 70%); gap: 4vw; padding: 0 5vw; }
+.award .medal { position: relative; flex: none; width: 30vmin; height: 44vmin; animation: medalIn .9s cubic-bezier(.2,.9,.3,1.2); }
+.award .rib { position: absolute; left: 22%; right: 22%; top: 0; height: 42%; background: repeating-linear-gradient(90deg, #c11 0 22%, #fff 22% 34%, #1a7 34% 66%, #fff 66% 78%, #c11 78%); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.award .disc { position: absolute; left: 0; right: 0; bottom: 0; height: 30vmin; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23f 30%, #b8860b 70%, #6b4a00); box-shadow: 0 0 40px rgba(255,210,63,.6), inset 0 0 0 1.4vmin rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 13vmin; animation: shine 2.4s linear infinite; }
+.award .disc.silver { background: radial-gradient(circle at 35% 30%, #fff, #d9dde3 30%, #8b929c 70%, #4b5058); box-shadow: 0 0 40px rgba(220,230,255,.5); }
+.award .disc.bronze { background: radial-gradient(circle at 35% 30%, #ffe2c4, #d08a4a 30%, #8a4f1e 70%, #4a2a0e); box-shadow: 0 0 40px rgba(255,160,90,.45); }
+.award .note { max-width: 56vw; font-family: Georgia, serif; }
+.award .kick { font: 600 13px "Oswald", system-ui; letter-spacing: .25em; color: #ffd23f; }
+.award .name { font: 400 clamp(26px, 5vw, 50px) "Anton", system-ui; line-height: 1.02; margin: 4px 0 8px; color: #fff; }
+.award .txt { font-size: clamp(13px, 1.8vw, 17px); line-height: 1.45; color: #eee; }
+.award .rw { margin-top: 10px; display: inline-block; background: #ffd23f; color: #111; padding: 6px 12px; font: 700 clamp(13px, 1.8vw, 16px) "Oswald", system-ui; letter-spacing: .04em; border-radius: 4px; animation: cfade .4s 1.2s both; }
+@keyframes medalIn { from { transform: translateY(-60vh) rotate(-30deg); } }
+@keyframes shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
 @keyframes cfade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes spinIn { from { transform: rotate(-540deg) scale(.05); } to { transform: rotate(-2deg) scale(1); } }
@@ -79,12 +93,13 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 function render(b) {
   switch (b.type) {
-    case 'tv': return { ms: 7000, html: `<div class="beat tv"><div class="live">● LIVE</div><div class="logo">PULI TV</div><div class="anchor"><i></i><b></b></div><div class="quote">“${esc(b.anchor)}”</div><div class="desk"></div><div class="l3"><span class="tag">BREAKING</span><div class="head">${esc(b.head)}</div></div><div class="tick"><span>${b.ticker.map(esc).join('  •  ')}</span></div></div>`, sfx: 'ping' };
-    case 'paper': return { ms: 5500, html: `<div class="beat paper"><div class="sheet"><div class="mast">PULI TIMES</div><div class="meta"><span>Vandalur Edition</span><span>After Episode ${b.ep}</span><span>GAME · NOT REAL NEWS</span></div><div class="h">${esc(b.head)}</div><div class="s">${esc(b.sub)}</div><div class="ph" style="${b.photo ? `background-image:url(${b.photo})` : ''}">${b.photo ? '' : '🐯'}</div><div class="fic">A fictional game story</div></div></div>`, sfx: 'hit' };
-    case 'press': return { ms: 3500 + b.qa.length * 2600, html: `<div class="beat press"><div class="flash"></div><div class="box"><div class="who">${esc(b.speaker)}</div><div class="st">“${esc(b.statement)}”</div>${b.qa.map(([q, a], i) => `<div class="qa" style="animation-delay:${2 + i * 2.6}s"><b>Reporter: ${esc(q)}</b><br><i>${esc(a)}</i></div>`).join('')}</div><div class="mics">🎤🎤🎙️🎤🎤</div><div class="pod"></div></div>`, sfx: 'ping' };
-    case 'cctv': return { ms: 5500, html: `<div class="beat cctv"><div class="scr"><div class="hud"><span class="rec">● REC</span> ${esc(b.cam)}</div><div class="clk">${esc(b.clock)}</div><div class="fence"></div><div class="cat">🐅</div><div class="txt">${esc(b.text)}</div></div></div>`, sfx: 'roar' };
-    case 'chat': return { ms: 2000 + b.msgs.length * 1300, html: `<div class="beat chat"><div class="ph"><div class="top">${esc(b.group)}<small>${b.msgs.length + 180} members · muted (not really)</small></div><div class="msgs">${b.msgs.map(([w, t], i) => `<div class="m" style="animation-delay:${0.4 + i * 1.2}s"><b>${esc(w)}</b>${esc(t)}</div>`).join('')}</div></div></div>`, sfx: 'ping' };
-    case 'order': return { ms: 8000, typed: [`ORDER No. ${b.no}\nTo: ${b.to}\nSubject: ${b.subject}\n\n`, ...b.points.map((p, i) => `${i + 1}. ${p}\n`), `\n${b.sign}`].join(''), html: `<div class="beat order"><div class="memo">${b.boss ? '<div class="boss">BOSS NIGHT</div>' : ''}<div class="lh">OFFICE OF THE RANGE OFFICER · VANDALUR (FICTIONAL)</div><div class="ln"></div><div class="stamp">URGENT</div></div></div>`, sfx: 'success' };
+    case 'tv': return { ms: 5000, html: `<div class="beat tv"><div class="live">● LIVE</div><div class="logo">PULI TV</div><div class="anchor"><i></i><b></b></div><div class="quote">“${esc(b.anchor)}”</div><div class="desk"></div><div class="l3"><span class="tag">BREAKING</span><div class="head">${esc(b.head)}</div></div><div class="tick"><span>${b.ticker.map(esc).join('  •  ')}</span></div></div>`, sfx: 'ping' };
+    case 'paper': return { ms: 4200, html: `<div class="beat paper"><div class="sheet"><div class="mast">PULI TIMES</div><div class="meta"><span>Vandalur Edition</span><span>After Episode ${b.ep}</span><span>GAME · NOT REAL NEWS</span></div><div class="h">${esc(b.head)}</div><div class="s">${esc(b.sub)}</div><div class="ph" style="${b.photo ? `background-image:url(${b.photo})` : ''}">${b.photo ? '' : '🐯'}</div><div class="fic">A fictional game story</div></div></div>`, sfx: 'hit' };
+    case 'press': return { ms: 2400 + b.qa.length * 2100, html: `<div class="beat press"><div class="flash"></div><div class="box"><div class="who">${esc(b.speaker)}</div><div class="st">“${esc(b.statement)}”</div>${b.qa.map(([q, a], i) => `<div class="qa" style="animation-delay:${1.5 + i * 2.1}s"><b>Reporter: ${esc(q)}</b><br><i>${esc(a)}</i></div>`).join('')}</div><div class="mics">🎤🎤🎙️🎤🎤</div><div class="pod"></div></div>`, sfx: 'ping' };
+    case 'cctv': return { ms: 4200, html: `<div class="beat cctv"><div class="scr"><div class="hud"><span class="rec">● REC</span> ${esc(b.cam)}</div><div class="clk">${esc(b.clock)}</div><div class="fence"></div><div class="cat">🐅</div><div class="txt">${esc(b.text)}</div></div></div>`, sfx: 'roar' };
+    case 'chat': return { ms: 1500 + b.msgs.length * 950, html: `<div class="beat chat"><div class="ph"><div class="top">${esc(b.group)}<small>${b.msgs.length + 180} members · muted (not really)</small></div><div class="msgs">${b.msgs.map(([w, t], i) => `<div class="m" style="animation-delay:${0.3 + i * 0.85}s"><b>${esc(w)}</b>${esc(t)}</div>`).join('')}</div></div></div>`, sfx: 'ping' };
+    case 'award': return { ms: 6500, html: `<div class="beat award"><div class="medal"><div class="rib"></div><div class="disc ${b.tier}">${esc(b.icon)}</div></div><div class="note"><div class="kick">PRESS NOTE · FOREST DEPARTMENT (FICTIONAL)</div><div class="name">${esc(b.title)}</div><div class="txt">${esc(b.text)}</div>${b.reward ? `<div class="rw">🎁 ${esc(b.reward)}</div>` : ''}</div></div>`, sfx: 'success' };
+    case 'order': return { ms: 5800, typed: [`ORDER No. ${b.no}\nTo: ${b.to}\nSubject: ${b.subject}\n\n`, ...b.points.map((p, i) => `${i + 1}. ${p}\n`), `\n${b.sign}`].join(''), html: `<div class="beat order"><div class="memo">${b.boss ? '<div class="boss">BOSS NIGHT</div>' : ''}<div class="lh">OFFICE OF THE RANGE OFFICER · VANDALUR (FICTIONAL)</div><div class="ln"></div><div class="stamp">URGENT</div></div></div>`, sfx: 'success' };
   }
 }
 
