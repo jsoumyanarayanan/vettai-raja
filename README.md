@@ -73,6 +73,14 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - **Award ceremony** after every successful hunt: a medal (Valour Medal, Forest Star, Night Hunter Shield, Ghost of Vandalur, Traceur Pin, Marksman Badge) with a press note. In the campaign it also gives a reward for the next episode (+6 darts, a jeep, +60 s, thermals, a drone).
 - Drama intros are about a third shorter, and the next episode starts after 6 s.
 
+## v10: ranger body animation
+- **Firing positions:** stand and shoot on the move. When standing still with Raja more than 12 m away, the ranger kneels on the right knee. When sneaking, he goes prone with elbows planted. Every shot kicks the shoulders back, then the left hand works the bolt. Reloading dips the rifle, reaches to the belt pouch, loads and slaps it home.
+- **Parkour bodies:** hand-over-hand wall climbs, a mantle over the top, a cat-leap drop with a roll, kong dives with tucked legs, side vaults with one hand down, feet-first dash vaults, and tucked flips.
+- **Parachute:** hands on the steering toggles, pulling the turning side. He flares and bends his knees for the landing, then does a landing roll.
+- **Vehicles:** the forest jeep now has an open cab. He grabs the frame, steps up and swings into the right-hand driver's seat, sits with hands on the wheel and leans into turns, then swings out and steps down. He rides the bike astride. In closed vehicles you see him climb in.
+- **Also:** a one-armed swim stroke with the rifle held clear of the water, a drone-pilot stance holding the controller, kneeling to set bait, and a fall that ends with him getting back up.
+- Fix: the ranger was drawn at ground level during parachute glides and parkour arcs, and at full height while swimming.
+
 ## Develop
 ```bash
 npm install

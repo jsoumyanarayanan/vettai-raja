@@ -388,7 +388,7 @@ export class Game {
   // ---------- Air tools: parachute and personal recon drone ----------
   startPara() {
     const P = this.player;
-    if (P.vehicle) P.exit();
+    if (P.vehicle) P.exit(true);
     // Drop height scales with how far the target is (90 to 260 m), so the glide can actually reach it.
     const tg = this.navTarget(), far = tg ? Math.hypot(tg.x - P.x, tg.z - P.z) : 0, top = clamp(far / 5.2, 90, 260);
     P.para = { alt: 0, lift: top / 38, top, yaw: tg ? Math.atan2(tg.x - P.x, tg.z - P.z) : P.yaw }; sfx.drone(); this.stats.usedPara = true;
@@ -417,6 +417,7 @@ export class Game {
       if (inLake(P.x, P.z, 1)) { P.x += Math.sin(p.yaw) * 30; P.z += Math.cos(p.yaw) * 30; }
       const c = collide(P.x, P.z, 0.6, {}); P.x = c.x; P.z = c.z;
       P.para = null; P.mesh.remove(this.canopy); this.canopy = null; P.mesh.position.y = 0; P.mesh.rotation.x = 0; sfx.hit();
+      P.act = { pose: 'roll', t: 0, dur: 0.8 };
       this.hint('🪂 Landed. Quiet now.');
     }
   }
@@ -478,7 +479,9 @@ export class Game {
     const toT = Math.atan2(dx, dz);
     const inCone = Math.abs(angDiff(aimRef, toT)) < 0.62 || Math.abs(angDiff(P.yaw, toT)) < 0.62;
     const yaw = inCone && dist <= 25 ? toT : aimRef;
-    P.aimT = 0.6; P.aimYaw = yaw;
+    P.aimT = 0.6; P.aimYaw = yaw; P.shotT = 0;
+    P.stance = P.vehicle || P.speed > 0.5 || dist < 12 ? 'stand' : P.sneak ? 'prone' : 'kneel'; // still and far: take a steady position
+    if (P.stance !== 'stand') P.aimT = 1.2;
     let ex, ez, hitTiger = false;
     if (inCone && dist <= 25 && T.state !== 'captured') {
       let p = 0.95 - dist / 60 - T.speed * 0.028 - (world.coverAt(T.x, T.z) > 0.5 ? 0.15 : 0);
@@ -541,7 +544,7 @@ export class Game {
     const P = this.player;
     if (P.vehicle) return this.hint('Vandi-la irundhu bait poda mudiyaadhu.');
     if (P.baits <= 0) return this.hint('Bait theernthuduchu.');
-    P.baits--;
+    P.baits--; P.act = { pose: 'place', t: 0, dur: 0.6 };
     const x = P.x + Math.sin(P.yaw) * 1.5, z = P.z + Math.cos(P.yaw) * 1.5;
     this.placeBait(x, z);
     // Civilians near meat raise panic.
@@ -801,7 +804,7 @@ export class Game {
   }
   enterZoo() {
     const P = this.player, G = gatePoints();
-    if (P.vehicle) { P.exit(); setEngine(false); }
+    if (P.vehicle) { P.exit(true); setEngine(false); }
     P.x = G.in[0]; P.z = G.in[1]; P.yaw = P.moveYaw = G.yaw; P.speed = 0; P.mesh.position.set(P.x, 0, P.z);
     this.camYaw = G.yaw; this.timeLeft = Math.max(5, this.timeLeft - 15);
     this.hud.flash?.(); this.hint(tr('gate.done')); this.nav.recalc = 0;

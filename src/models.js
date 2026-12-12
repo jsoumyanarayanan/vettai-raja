@@ -161,11 +161,14 @@ export function makeVehicle(kind, color) {
   } else if (kind === 'jeep') {
     const c = mat(0x3f5a2a), blk = mat(0x1a1a1a);
     part(box(1.9, 0.8, 3.8), c, 0, 0.9, 0, g);
-    part(box(1.85, 0.7, 2.0), c, 0, 1.65, -0.6, g);
-    part(box(1.8, 0.5, 0.08), mat(0x99ccee, { transparent: true, opacity: 0.5 }), 0, 1.65, 0.42, g);
-    part(box(1.95, 0.08, 2.1), blk, 0, 2.02, -0.6, g);
-    part(box(0.5, 0.25, 0.2), mat(0xff2222, { emissive: 0x550000 }), -0.4, 2.15, -0.2, g); // beacon
-    part(box(0.5, 0.25, 0.2), mat(0x2255ff, { emissive: 0x000055 }), 0.4, 2.15, -0.2, g);
+    for (const [x, z] of [[-0.9, 0.4], [0.9, 0.4], [-0.9, -1.6], [0.9, -1.6]]) part(box(0.07, 0.92, 0.07), blk, x, 1.76, z, g); // open forest-jeep cab
+    for (const x of [-0.42, 0.42]) part(box(0.5, 0.65, 0.1), mat(0x2b2b2b), x, 1.6, -0.6, g);
+    part(box(1.8, 0.5, 0.1), mat(0x2b2b2b), 0, 1.4, -1.55, g);
+    part(cyl(0.17, 0.17, 0.035, 12), blk, -0.42, 1.58, 0.12, g).rotation.x = 1.1; // steering wheel
+    part(box(1.8, 0.6, 0.08), mat(0x99ccee, { transparent: true, opacity: 0.5 }), 0, 1.7, 0.42, g);
+    part(box(1.95, 0.08, 2.1), blk, 0, 2.22, -0.6, g);
+    part(box(0.5, 0.25, 0.2), mat(0xff2222, { emissive: 0x550000 }), -0.4, 2.35, -0.2, g); // beacon
+    part(box(0.5, 0.25, 0.2), mat(0x2255ff, { emissive: 0x000055 }), 0.4, 2.35, -0.2, g);
     for (const [x, z] of [[-0.9, 1.2], [0.9, 1.2], [-0.9, -1.2], [0.9, -1.2]]) wheels.push(wheel(g, x, 0.45, z, 0.45, 0.35));
     part(cyl(0.45, 0.45, 0.3, 10), blk, 0, 1.0, -2.0, g).rotation.x = Math.PI / 2; // spare
   } else if (kind === 'police' || kind === 'vet') {

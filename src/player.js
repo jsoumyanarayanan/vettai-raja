@@ -5,11 +5,14 @@ import { MAP } from './data.js';
 import { clamp, angDiff } from './util.js';
 
 const tmp = { x: 0, z: 0, hit: false };
+// Where the ranger sits in each vehicle (local x, y, z; driver on the right, Indian style) and which ones you can see him in.
+const SEAT = { jeep: [-0.42, 0.24, -0.3], bike: [0, 0.12, -0.2], auto: [0, -0.1, 0.35], car: [-0.4, -0.25, -0.2], crpf: [-0.5, 0.45, 2.4], bus: [-0.8, 0.5, 4.2] };
+const OPEN = { jeep: 1, bike: 1, auto: 1 };
 const NOISE = { auto: 25, bike: 30, jeep: 35, car: 28, bus: 45, bigbus: 45 };
 
 export class Player {
   constructor(scene, x, z) {
-    this.mesh = makeRanger(); this.mesh.rotation.order = 'YXZ'; scene.add(this.mesh); // yaw first, so flips pitch along the facing
+    this.mesh = makeRanger(); this.mesh.rotation.order = 'YXZ'; scene.add(this.mesh); this.scene = scene; this.shotT = 9; // yaw first, so flips pitch along the facing
     this.x = x; this.z = z; this.yaw = Math.PI / 2; this.speed = 0; this.t = 0;
     this.stamina = 100; this.hp = 100; this.knockT = 0; this.vehicle = null;
     this.mag = 6; this.reserve = 30; this.reloadT = 0; this.nets = 4; this.baits = 6; this.kit = {}; this.thermalT = 0;
@@ -26,14 +29,32 @@ export class Player {
     this.droneCD = Math.max(0, this.droneCD - dt); this.droneT = Math.max(0, this.droneT - dt);
     this.aimT = Math.max(0, this.aimT - dt);
     if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const n = Math.min(6 - this.mag, this.reserve); this.mag += n; this.reserve -= n; } }
-    if (this.vehicle) {
-      const v = this.vehicle; this.x = v.x; this.z = v.z; this.yaw = v.yaw; this.mesh.visible = false; return;
-    }
+    this.shotT += dt;
+    const A = this.mesh.userData.animate;
+    if (this.vehicle) return this.ride(dt);
     this.mesh.visible = true;
-    if (this.para) { this.mesh.userData.animate(dt, 0, false, false); return; } // the game steers the glide
+    if (this.para) { // the game steers the glide; arms work the toggles, legs flare for the landing
+      const p = this.para; A(dt, 0, false, false, false, 'para', 0, { steer: G.input.move.x, land: p.landing || (p.lift <= 0 && p.alt < 6) ? 1 : 0 }); return;
+    }
     if (this.knockT > 0) {
       this.knockT -= dt; this.speed = 0;
-      this.mesh.position.set(this.x, 0, this.z); this.mesh.userData.animate(dt, 0, false, this.knockT > 0);
+      this.mesh.position.set(this.x, 0, this.z); A(dt, 0, false, true, false, 'knock', 1 - this.knockT / 1.2);
+      return;
+    }
+    if (this.alight) { // swing out of the seat and step down
+      const a = this.alight; a.t += dt; const u = Math.min(1, a.t / 0.55), e = u * u * (3 - 2 * u);
+      this.mesh.position.set(a.x + (this.x - a.x) * e, a.y * (1 - e), a.z + (this.z - a.z) * e);
+      this.mesh.rotation.set(0, a.yaw + angDiff(a.yaw, this.yaw) * e, 0);
+      A(dt, 0, false, false, false, 'board', 1 - u, { fast: true });
+      if (u >= 1) this.alight = null;
+      return;
+    }
+    if (this.act) { // timed moves that own the body: landing roll, setting bait down
+      const a = this.act; a.t += dt; const p = Math.min(1, a.t / a.dur);
+      if (a.pose === 'roll') { const c = collide(this.x + Math.sin(this.yaw) * 3.5 * (1 - p) * dt, this.z + Math.cos(this.yaw) * 3.5 * (1 - p) * dt, 0.45, tmp); this.x = c.x; this.z = c.z; }
+      this.speed = 0; this.mesh.position.set(this.x, 0, this.z); this.mesh.rotation.set(0, this.yaw, 0);
+      A(dt, 0, false, false, false, a.pose, p, { fast: true });
+      if (p >= 1) this.act = null;
       return;
     }
     const inp = G.input, mv = inp.move;
@@ -103,7 +124,15 @@ export class Player {
     if (wet && !this.swimming && !this.toldSwim) { this.toldSwim = true; G.hint('🏊 Swimming: slow going. A dosed Raja swims to the bank. Wait for him there.'); }
     this.swimming = wet; if (wet) this.speed = Math.min(this.speed, 2.4);
     this.mesh.position.set(this.x, wet ? -0.95 : 0, this.z); this.mesh.rotation.set(0, this.yaw, 0);
-    this.mesh.userData.animate(dt, this.speed, this.aimT > 0, false, this.sneak);
+    // Firing positions: kneel or go prone when standing still, stand and shoot on the move; then work the bolt.
+    const aim = this.aimT > 0, still = this.speed < 0.5;
+    let pose = null, p = 0;
+    if (wet) pose = 'swim';
+    else if (G.fpv) pose = 'remote';
+    else if (aim && still && this.stance !== 'stand') pose = this.stance;
+    else if (aim && this.shotT > 0.22 && this.shotT < 0.65) pose = 'cycle';
+    else if (!aim && this.reloadT > 0) { pose = 'reload'; p = 1 - this.reloadT / 2.2; }
+    A(dt, this.speed, aim, false, this.sneak && !pose, pose, p, { rec: Math.max(0, 1 - this.shotT / 0.18) });
   }
   // ---------- Parkour ----------
   // Probe ahead: blocked close in, free a little further = something to vault or climb.
@@ -165,21 +194,36 @@ export class Player {
     }
     this.x = x; this.z = z; this.speed = T.exit;
     this.mesh.position.set(x, y, z); this.mesh.rotation.set(px, this.yaw + ry, rz);
-    this.mesh.userData.animate(dt, legs, false, false, k > 0.15 && k < 0.85);
+    this.mesh.userData.animate(dt, legs, false, false, false, 'trick', k, { kind: T.kind, name: T.name, fast: true });
     if (k >= 1) { this.trick = null; this.trickCD = 0.3; this.mesh.position.y = 0; this.mesh.rotation.set(0, this.yaw, 0); }
   }
-  enter(v, scene) {
-    this.vehicle = v; v.ai = 'player'; v.lane = null; this.mesh.visible = false; void scene;
+  // ---------- Vehicles: climb in, drive seated (visible in open vehicles), climb out ----------
+  seat(v) { return SEAT[v.kind] || SEAT[v.kind.includes('bus') ? 'bus' : 'car']; }
+  enter(v) {
+    this.vehicle = v; v.ai = 'player'; v.lane = null; this.alight = null; this.act = null;
+    v.mesh.add(this.mesh); this.board = { t: 0 };
   }
-  exit() {
+  ride(dt) {
+    const v = this.vehicle, s = this.seat(v), b = this.board;
+    this.x = v.x; this.z = v.z; this.yaw = v.yaw;
+    let p = 1; if (b) { b.t += dt; p = Math.min(1, b.t / 0.6); if (p >= 1) this.board = null; }
+    const e = p * p * (3 - 2 * p), dx = -(v.r + 0.45);
+    this.mesh.position.set(dx + (s[0] - dx) * e, s[1] * e, s[2]); this.mesh.rotation.set(0, (1 - e) * Math.PI / 2, 0);
+    this.mesh.visible = !!OPEN[v.kind] || !!b;
+    this.mesh.userData.animate(dt, 0, false, false, false, b ? 'board' : v.kind === 'bike' ? 'ride' : 'seat', p, { steer: v.steer, fast: !!b });
+  }
+  exit(instant = false) {
     const v = this.vehicle; if (!v) return;
-    v.ai = 'parked'; this.vehicle = null;
-    // Step out on the left side, clear of the body.
+    v.ai = 'parked'; this.vehicle = null; this.board = null;
+    const s = this.seat(v), c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
+    v.mesh.remove(this.mesh); this.scene.add(this.mesh); this.mesh.visible = true;
+    this.alight = instant ? null : { t: 0, x: v.x + s[0] * c + s[2] * sn, y: s[1], z: v.z - s[0] * sn + s[2] * c, yaw: v.yaw };
+    // Step out on the driver's side if it is clear, else the other, facing away from the vehicle.
     for (const side of [-1, 1]) {
       const a = v.yaw + side * Math.PI / 2, d = v.r + 1.2 + (v.kind.includes('bus') ? 0.8 : 0);
       const x = v.x + Math.sin(a) * d, z = v.z + Math.cos(a) * d;
-      if (!collide(x, z, 0.45, tmp).hit && !inLake(x, z, 1) && Math.abs(x) < MAP.half - 3) { this.x = x; this.z = z; break; }
+      if (!collide(x, z, 0.45, tmp).hit && !inLake(x, z, 1) && Math.abs(x) < MAP.half - 3) { this.x = x; this.z = z; this.yaw = a; break; }
     }
-    this.speed = 0;
+    this.speed = 0; this.moveYaw = undefined;
   }
 }
