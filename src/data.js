@@ -19,7 +19,7 @@ export const MAP = {
   rail: [[-40, -700], [-55, -400], [-65, -150], [-70, 100], [-80, 350], [-100, 700]],
   zoo: { x0: 70, x1: 660, z0: -380, z1: 300 },
   lake: { x: 230, z: -200, rx: 95, rz: 55, name: 'Otteri Lake' },
-  enclosure: { x: 470, z: -120, r: 28 },           // Raja's home (replaced by applyOSM on the live map)
+  enclosure: { x: 470, z: -120, r: 28 },           // Kumar's home (replaced by applyOSM on the live map)
   landmarks: [
     { id: 'gate', name: 'Zoo Main Gate', x: 70, z: 0 },
     { id: 'station', name: 'Vandalur Station', x: -75, z: -380 },
@@ -108,14 +108,14 @@ export const DIALOGUE = {
     'FWD: Puli ippo IT company-la join pannidichu, WFH dhaan. Pls share to 10 groups. NASA confirmed.',
     'FWD: Puli-kku turmeric water kudutha calm aayidum. Proven by my uncle.',
     'FWD: Puli-kku filter coffee romba pidikkum. Strong-aa podunga, weak coffee-ku varaadhu.',
-    'FWD: Idhu puli illa, Raja costume-la oru paiyan reel edukkuraan. Wake up.',
+    'FWD: Idhu puli illa, Kumar costume-la oru paiyan reel edukkuraan. Wake up.',
     'FWD: Good morning 🌞 Puli-um oru uyir dhaan. Be safe. 🙏',
     'FWD: Puli bus-la ticket illama poyiduchu. Conductor shock. (Fake fwd, nambadheenga!)',
   ],
   civ: [
     'Bro, en bike-a eduthuttu poreenga-naa, petrol potrunga at least!',
     'Sir, indha bus Vandalur stop varaikum dhaan. Puli stop-la nirutha mudiyaadhu!',
-    'Kutti Raja-va adikaatheenga! Avan nalla paiyan!',
+    'Kumar-va adikaatheenga! Avan nalla paiyan!',
     'Machan, reel edu, reel edu! Puli + officer collab!',
     'Passengers kindly note, tiger is not allowed on platform number two.',
   ],
@@ -178,12 +178,12 @@ export const FACTS = [
 
 // Missions. Twists are driven by these flags inside game.js.
 export const MISSIONS = [
-  { id: 'P', title: 'Day One, Da', area: 'Zoo Gate', brief: 'Training day. Raja is half asleep near the gate. Learn to track, dart and net.', player: at('gate', -30, 5), tiger: at('gate', 60, -40), time: 'noon', rain: 0, timer: 300, tutorial: true, dose0: 0.68, panic: false, traffic: 0.3 },
-  { id: 'M1', title: 'Gate Open, Puli Out', area: 'Zoo → Reserve Forest', brief: 'Raja kanavula vadai paathu thookathula nadandhu poyitaan. Find him in the scrub. Use the drone.', player: at('gate', -15, 10), tiger: at('enclosure', 10, 60), time: 'dusk', rain: 0, timer: 360, traffic: 0.6 },
-  { id: 'M2', title: 'Otteri Swim Club', area: 'Otteri Lake', brief: 'Raja is cooling off in Otteri. Bait him to the bank and dart him there.', player: at('lake', -110, 80), tiger: at('lake', 10, 0), time: 'dawn', rain: 0, timer: 360, swim: true, traffic: 0.5 },
-  { id: 'M3', title: 'GST Road Lockdown', area: 'GST Road + Station', brief: 'GST Road is sealed and empty. Raja crossed it near the station. Only police and CRPF vehicles move. A stranded auto is your ride.', player: at('gate', -80, -120), tiger: at('junction', -5, 100), time: 'noon', rain: 0, timer: 360, traffic: 2, train: true, startVehicle: 'auto' },
-  { id: 'M4', title: 'Empty Terminus', area: 'Kilambakkam Bus Terminus', brief: 'Services are suspended and KCBT is nearly empty. Raja is hiding between the parked buses, near a few stranded passengers. Every miss is risky.', player: at('kcbt', 180, -90), tiger: at('kcbt', -10, 10), time: 'dusk', rain: 0, timer: 360, crowd: 1, maxCivHits: 3, traffic: 0.5 },
+  { id: 'P', title: 'Day One, Da', area: 'Zoo Gate', brief: 'Training day. Kumar is half asleep near the gate. Learn to track, dart and net.', player: at('gate', -30, 5), tiger: at('gate', 60, -40), time: 'noon', rain: 0, timer: 300, tutorial: true, dose0: 0.68, panic: false, traffic: 0.3 },
+  { id: 'M1', title: 'Gate Open, Puli Out', area: 'Zoo → Reserve Forest', brief: 'Kumar kanavula vadai paathu thookathula nadandhu poyitaan. Find him in the scrub. Use the drone.', player: at('gate', -15, 10), tiger: at('enclosure', 10, 60), time: 'dusk', rain: 0, timer: 360, traffic: 0.6 },
+  { id: 'M2', title: 'Otteri Swim Club', area: 'Otteri Lake', brief: 'Kumar is cooling off in Otteri. Bait him to the bank and dart him there.', player: at('lake', -110, 80), tiger: at('lake', 10, 0), time: 'dawn', rain: 0, timer: 360, swim: true, traffic: 0.5 },
+  { id: 'M3', title: 'GST Road Lockdown', area: 'GST Road + Station', brief: 'GST Road is sealed and empty. Kumar crossed it near the station. Only police and CRPF vehicles move. A stranded auto is your ride.', player: at('gate', -80, -120), tiger: at('junction', -5, 100), time: 'noon', rain: 0, timer: 360, traffic: 2, train: true, startVehicle: 'auto' },
+  { id: 'M4', title: 'Empty Terminus', area: 'Kilambakkam Bus Terminus', brief: 'Services are suspended and KCBT is nearly empty. Kumar is hiding between the parked buses, near a few stranded passengers. Every miss is risky.', player: at('kcbt', 180, -90), tiger: at('kcbt', -10, 10), time: 'dusk', rain: 0, timer: 360, crowd: 1, maxCivHits: 3, traffic: 0.5 },
   { id: 'M5', title: 'Monsoon Night Hunt', area: 'Kelambakkam Rd + Forest', brief: 'Heavy rain, no drone. Follow pugmarks with your torch. Lightning helps.', player: at('junction', 185, -40), tiger: at('enclosure', -50, -200), time: 'night', rain: 1, timer: 420, noDrone: true, traffic: 0.4, startVehicle: 'jeep' },
-  { id: 'M6', title: 'ORR Final Chase', area: 'ORR → Perungalathur', brief: 'Raja is heading for Perungalathur. Stop him before he crosses the city edge.', player: at('junction', -135, 20), tiger: at('junction', -315, -70), time: 'noon', rain: 0, timer: 360, escape: at('perungalathur', 0, -20), reporterStart: true, traffic: 1.2, startVehicle: 'bus' },
-  { id: 'M7', title: 'Cordon Breaker', area: 'Zoo perimeter · night', brief: "HQ took you off the case and sealed the zoo: police checkpoints, searchlight towers, CCTV and thermal drones all round the wall. Raja is stressed and you know his habits. Slip through the cordon unseen, get into tiger territory and bring him in quietly. (Game only: in real life never cross a police or forest cordon.)", player: at('crescent', 0, 0), tiger: at('enclosure', 0, 0), time: 'night', rain: 0, timer: 600, cordon: true, noDrone: true, traffic: 0.3 },
+  { id: 'M6', title: 'ORR Final Chase', area: 'ORR → Perungalathur', brief: 'Kumar is heading for Perungalathur. Stop him before he crosses the city edge.', player: at('junction', -135, 20), tiger: at('junction', -315, -70), time: 'noon', rain: 0, timer: 360, escape: at('perungalathur', 0, -20), reporterStart: true, traffic: 1.2, startVehicle: 'bus' },
+  { id: 'M7', title: 'Cordon Breaker', area: 'Zoo perimeter · night', brief: "HQ took you off the case and sealed the zoo: police checkpoints, searchlight towers, CCTV and thermal drones all round the wall. Kumar is stressed and you know his habits. Slip through the cordon unseen, get into tiger territory and bring him in quietly. (Game only: in real life never cross a police or forest cordon.)", player: at('crescent', 0, 0), tiger: at('enclosure', 0, 0), time: 'night', rain: 0, timer: 600, cordon: true, noDrone: true, traffic: 0.3 },
 ];

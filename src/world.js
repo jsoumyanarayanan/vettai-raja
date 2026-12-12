@@ -259,7 +259,7 @@ export function buildWorld(scene, quality) {
   for (const s of [-11, 11]) addCollider({ type: 'circle', x: gateL.x + Math.cos(gYaw) * s, z: gateL.z - Math.sin(gYaw) * s, r: 1.2 }); // pillars sit outside the 20 m passway
   // Ticket counter just inside the gate.
   addBox(scene, gateL.x - Math.sin(gYaw) * 15 + Math.cos(gYaw) * 18, gateL.z - Math.cos(gYaw) * 15 - Math.sin(gYaw) * 18, 10, 3.5, 6, mat(0xd8c9a0));
-  // Raja's enclosure: moat ring + fence posts + den.
+  // Kumar's enclosure: moat ring + fence posts + den.
   const E = MAP.enclosure;
   const moat = new THREE.Mesh(new THREE.RingGeometry(E.r - 6, E.r, 24), mat(0x356f9e)); moat.rotation.x = -Math.PI / 2; moat.position.set(E.x, 0.06, E.z); scene.add(moat);
   for (let a = 0; a < Math.PI * 2; a += Math.PI / 14) { if (a > 2.9 && a < 3.4) continue; addBox(scene, E.x + Math.cos(a) * (E.r + 1.5), E.z + Math.sin(a) * (E.r + 1.5), 0.3, 4, 0.3, mat(0x444444), 0, false); }

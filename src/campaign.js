@@ -1,4 +1,4 @@
-// Endless "Operation Kutti Raja": numbered episodes forever. Each episode = a place, a time of day,
+// Endless "Operation Kumar": numbered episodes forever. Each episode = a place, a time of day,
 // 1-3 twists that escalate, and a drama intro (news, paper, press meet, CCTV, WhatsApp, superior's order)
 // that remembers how the previous episode went. Deterministic per episode number.
 import { MAP, at, MISSIONS } from './data.js';
@@ -21,11 +21,10 @@ const TWISTS = [
   { id: 'monsoon', name: 'monsoon downpour', say: 'Heavy rain is lashing the area', apply: M => { M.rain = 1; } },
   { id: 'night', name: 'pitch-dark night', say: 'It is well past midnight', apply: M => { M.time = 'night'; } },
   { id: 'noDrone', name: 'drone grounded', say: 'The department drone is grounded for repairs', apply: M => { M.noDrone = true; } },
-  { id: 'sprinter', name: 'adrenaline Raja', say: 'He is jumpy and faster than usual', apply: M => { M.sprinter = true; }, hard: 1 },
+  { id: 'sprinter', name: 'adrenaline Kumar', say: 'He is jumpy and faster than usual', apply: M => { M.sprinter = true; }, hard: 1 },
   { id: 'reporter', name: 'TV van on your tail', say: 'A PULI TV van is following you live', apply: M => { M.reporterStart = true; } },
   { id: 'rush', name: 'convoy traffic', say: 'Police convoys are crowding the roads', apply: M => { M.traffic = 2; } },
   { id: 'crowd', name: 'curious onlookers', say: 'A crowd of onlookers refuses to go home', apply: M => { M.crowd = 1; M.maxCivHits = 3; }, hard: 1 },
-  { id: 'fewDarts', name: 'only 8 darts', say: 'The vet unit could spare only 8 darts', apply: M => { M.fewDarts = true; }, hard: 1 },
   { id: 'oneNet', name: 'one net only', say: 'The second net tore yesterday', apply: M => { M.oneNet = true; } },
   { id: 'escape', name: 'city-edge breakout', say: 'He is heading for the city edge. Stop him before Perungalathur', apply: M => { M.escape = at('perungalathur', 0, -20); }, hard: 2 },
   { id: 'short', name: 'race against time', say: 'HQ wants this wrapped up fast', apply: M => { M.timer = Math.max(200, M.timer - 120); }, hard: 1 },
@@ -57,7 +56,7 @@ const ANCHOR = [
   'Good evening, Chennai. If you thought this story was over, so did the Forest Department.',
   'Breaking news, and yes, it is the same tiger again.',
   'Chennai, lock your gates. {t} is out, and he looks very well rested.',
-  'Day {n} of Operation Kutti Raja, and the city has a new favourite celebrity.',
+  'Day {n} of Operation Kumar, and the city has a new favourite celebrity.',
   'We interrupt this serial to bring you, once again, a tiger.',
 ];
 const TICKER = [
@@ -108,10 +107,10 @@ export function episodeConfig(n) {
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(dr() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const [pid, pname] = PLACES[deck[(n - 1) % PLACES.length]];
   const L = MAP.landmarks.find(l => l.id === pid) || MAP.landmarks[0];
-  // Raja starts at the tiger waypoint nearest the place; the ranger 150-350 m away.
+  // Kumar starts at the tiger waypoint nearest the place; the ranger 150-350 m away.
   let tg = [L.x, L.z], best = 1e9;
   for (const w of world.tigerWaypoints) { const d = Math.hypot(w.x - L.x, w.z - L.z); if (d < best && !inLake(w.x, w.z, 4)) { best = d; tg = [w.x, w.z]; } }
-  // The ranger starts 180-300 m from Raja, on the same side of the zoo wall.
+  // The ranger starts 180-300 m from Kumar, on the same side of the zoo wall.
   const want = 180 + r() * 120, side = inZoo(tg[0], tg[1]);
   let st = null, sd = 1e9;
   for (const w of world.tigerWaypoints) { if (inZoo(w.x, w.z) !== side || inLake(w.x, w.z, 4)) continue; const e = Math.abs(Math.hypot(w.x - tg[0], w.z - tg[1]) - want); if (e < sd) { sd = e; st = [w.x, w.z]; } }
@@ -125,7 +124,7 @@ export function episodeConfig(n) {
   if (pid === 'lake' && n > 1 && r() < 0.6) { M.swim = true; M.tiger = at('lake', 10, 0); M.twists.push({ name: 'lake swimmer', say: 'He is cooling off in the water' }); }
   if (n <= 2 || r() < 0.4) { const p = pick(r, PERKS); p.apply(M); M.twists.push(p); }
   M.boss = boss;
-  // Some episodes open with Raja breaking out of his transport cage right in front of the ranger.
+  // Some episodes open with Kumar breaking out of his transport cage right in front of the ranger.
   M.escapeIntro = n > 1 && !M.swim && !M.escape && r() < 0.45;
   if (M.escapeIntro) M.tiger = [...st];
   M.brief = `${pname}. ${M.twists.map(t => t.say).join('. ')}.`;

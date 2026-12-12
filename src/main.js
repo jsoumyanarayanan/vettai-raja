@@ -67,7 +67,7 @@ function boot() {
     if (game.running) game.update(dt * game.timeScale(dt));
     else { const k = now / 9000; camera.position.set(Math.cos(k) * 260 + 150, 120, Math.sin(k) * 260 - 80); camera.lookAt(150, 0, -80); } // menu flyover
     renderer.render(scene, camera);
-    if (game.running && game.pip) { // Raja-cam picture-in-picture, drawn into the #pip frame
+    if (game.running && game.pip) { // Kumar-cam picture-in-picture, drawn into the #pip frame
       const r = $('#pip').getBoundingClientRect(), b = 3, s = r.width - b * 2;
       renderer.setScissorTest(true); renderer.setScissor(r.left + b, innerHeight - r.bottom + b, s, s); renderer.setViewport(r.left + b, innerHeight - r.bottom + b, s, s);
       renderer.render(scene, pipCam);
@@ -84,7 +84,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#nameDlg').clas
 const params = new URLSearchParams(location.search);
 const pSeed = Number(params.get('seed'));
 const challenge = Number.isInteger(pSeed) && pSeed > 20260000 ? { seed: pSeed, t: +params.get('t') || 0, n: (params.get('n') || '').slice(0, 18), by: (params.get('by') || 'A friend').slice(0, 18), path: decodePath(params.get('g')) } : null;
-const tigerName = () => store.get('tigerName', 'Kutti Raja');
+const tigerName = () => { const n = store.get('tigerName', 'Kumar'); return n === 'Kutti Raja' ? 'Kumar' : n; }; // old saves kept the old default name
 const officerName = () => store.get('officer', '') || 'Ranger';
 const camp = () => store.get('campaign', { level: 1, prev: null, total: 0 });
 const dayNo = () => { const s = String(todaySeed()); return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) / 864e5); };
@@ -112,7 +112,7 @@ function menu() {
   $('#missionSub').textContent = `Story mode · ${Object.keys(done).length}/${MISSIONS.length} done`;
   if (challenge) {
     $('#challenge').classList.remove('hidden');
-    $('#challenge').textContent = `⚔️ ${challenge.by} got ${challenge.n || 'Kutti Raja'} home in ${fmtTime(challenge.t)} · Puli Rescue #${rescueNo(challenge.seed)}. Unga turn!`;
+    $('#challenge').textContent = `⚔️ ${challenge.by} got ${challenge.n || 'Kumar'} home in ${fmtTime(challenge.t)} · Puli Rescue #${rescueNo(challenge.seed)}. Unga turn!`;
   }
   $('#btnSound').textContent = t(muted ? 'menu.soundOff' : 'menu.soundOn');
 }
@@ -131,7 +131,7 @@ function bindMenu() {
   $('#nameForm').onsubmit = e => {
     e.preventDefault();
     const clean = v => v.replace(/[<>&"]/g, '').trim().slice(0, 18);
-    store.set('tigerName', clean($('#nameIn').value) || 'Kutti Raja'); store.set('officer', clean($('#officerIn').value) || 'Vetri'); menu();
+    store.set('tigerName', clean($('#nameIn').value) || 'Kumar'); store.set('officer', clean($('#officerIn').value) || 'Vetri'); menu();
   };
   $('#btnResume').onclick = () => { game.paused = false; hud.pause(false); };
   $('#btnTour').onclick = () => { hud.pause(false); game.coach.tour(); };
@@ -252,7 +252,7 @@ async function onEnd(r) {
     const key = 'lb_' + cfg.seed, lb = store.get(key, []).filter(e => Number.isFinite(e?.t));
     lb.push({ t: Math.round(r.time), s: r.score, d: Date.now() }); lb.sort((a, b) => a.t - b.t); store.set(key, lb.slice(0, 10));
     const next = new Date(); const ms = 864e5 - ((next.getTime() + 330 * 6e4) % 864e5);
-    extra = `<p style="text-align:center">🔥 ${s}-day streak · Naalaikku pudhu Raja in ${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m</p><table class="lb">${lb.slice(0, 5).map((e, i) => `<tr><td>#${i + 1}</td><td>${fmtTime(Number(e.t))}</td><td>${(Number(e.s) || 0).toLocaleString('en-IN')} pts</td></tr>`).join('')}</table>`;
+    extra = `<p style="text-align:center">🔥 ${s}-day streak · Naalaikku pudhu Kumar in ${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m</p><table class="lb">${lb.slice(0, 5).map((e, i) => `<tr><td>#${i + 1}</td><td>${fmtTime(Number(e.t))}</td><td>${(Number(e.s) || 0).toLocaleString('en-IN')} pts</td></tr>`).join('')}</table>`;
     if (challenge && challenge.seed === cfg.seed) extra = `<p style="text-align:center;font-weight:800">${r.time < challenge.t ? `🏆 You beat ${escapeHtml(challenge.by)} by ${fmtTime(challenge.t - r.time)}!` : `${escapeHtml(challenge.by)} still faster by ${fmtTime(r.time - challenge.t)}. Retry!`}</p>` + extra;
   }
   // Badges, then the capture clip (it finishes encoding a moment after the cutscene).
@@ -261,7 +261,7 @@ async function onEnd(r) {
   Promise.race([clip.done, new Promise(res => setTimeout(res, 3000))]).then(() => {
     if (!clip.blob) return;
     $('#btnClip').classList.remove('hidden');
-    $('#btnClip').onclick = async () => { const res = await clip.share(`${name} caught in ${fmtTime(r.time)} · Kutti Raja Escape`); if (res === 'downloaded') $('#btnClip').textContent = '✅ Clip saved'; };
+    $('#btnClip').onclick = async () => { const res = await clip.share(`${name} caught in ${fmtTime(r.time)} · Kumar Escape`); if (res === 'downloaded') $('#btnClip').textContent = '✅ Clip saved'; };
   });
   $('#resBig').textContent = cfg.mode === 'campaign' ? `EPISODE ${cfg.level} COMPLETE` : 'MISSION PASSED'; $('#resBig').className = '';
   const promoted = cfg.mode === 'campaign' && rankFor(cfg.level + 1) !== rankFor(cfg.level);
@@ -276,7 +276,7 @@ async function onEnd(r) {
   $('#resStats').innerHTML = extra;
   const url = shareUrl(cfg, r, name);
   const headline = makeHeadline(r, name);
-  const modeLabel = isHunt ? `Puli Rescue #${rescueNo(cfg.seed)}` : cfg.mode === 'campaign' ? `Operation Kutti Raja · Episode ${cfg.level}` : MISSIONS[cfg.index].title;
+  const modeLabel = isHunt ? `Puli Rescue #${rescueNo(cfg.seed)}` : cfg.mode === 'campaign' ? `Operation Kumar · Episode ${cfg.level}` : MISSIONS[cfg.index].title;
   const card = await makeCard(r, { tigerName: name, modeLabel, url, headline, badges: earned.map(b => b.icon).join(' ') });
   $('#resultImg').src = card.toDataURL('image/jpeg', 0.9); $('#resultImg').classList.remove('hidden');
   const darts = '💉'.repeat(Math.min(r.hits, 8)) + '▫️'.repeat(Math.max(0, Math.min(r.darts - r.hits, 6)));

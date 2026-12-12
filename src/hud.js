@@ -15,7 +15,7 @@ const WHO = {
   reporter: { name: 'Breaking Bala · PULI TV', icon: '🎤', cls: 'news' },
   fwd: { name: 'Vandalur Veterans 🙏 · ⚠️ FAKE FWD', icon: '📲', cls: 'wa' },
   civ: { name: 'Public', icon: '🗣️', cls: 'sub' },
-  raja: { name: 'Kutti Raja (thoughts)', icon: '🐯', cls: 'raja' },
+  raja: { name: 'Kumar (thoughts)', icon: '🐯', cls: 'raja' },
 };
 const pv = new THREE.Vector3();
 const DART = '<svg viewBox="0 0 52 28"><path d="M2 12h30l6-6h4v16h-4l-6-6H2z M42 10h8v8h-8z"/></svg>';
@@ -51,7 +51,7 @@ export class HUD {
   bubble(who, text, pos, camera) {
     camera.updateMatrixWorld(); pv.set(pos.x, (pos.y ?? 2.3) + 0.4, pos.z).project(camera);
     if (pv.z > 1 || Math.abs(pv.x) > 0.95 || Math.abs(pv.y) > 0.95) return false;
-    const el = document.createElement('div'); el.className = 'bubble ' + who; el.textContent = text.replace(/\bKutti Raja\b/g, this.G?.tigerName || 'Kutti Raja');
+    const el = document.createElement('div'); el.className = 'bubble ' + who; el.textContent = text.replace(/\bKumar\b/g, this.G?.tigerName || 'Kumar');
     $('#bubbles').appendChild(el);
     if (this.bubbles.length > 2) this.bubbles.shift().el.remove();
     this.bubbles.push({ el, pos: { x: pos.x, y: pos.y ?? 2.3, z: pos.z }, live: pos, ttl: 3.8 });
@@ -81,7 +81,7 @@ export class HUD {
   hide() { document.body.classList.remove('cut'); $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); this.clearBubbles(); $('#intro').classList.add('hidden'); $('#pip').classList.add('hidden'); }
   popup(who, text) {
     if (this.queue.length > 2) this.queue.shift();
-    this.queue.push({ who, text: text.replace(/\bKutti Raja\b/g, this.G?.tigerName || 'Kutti Raja') });
+    this.queue.push({ who, text: text.replace(/\bKumar\b/g, this.G?.tigerName || 'Kumar') });
   }
   toast(text, sec = 2.5) { const t = $('#toast'); t.textContent = text; t.className = ''; this.toastT = sec; }
   objective(text) { $('#objective').textContent = text; }
@@ -147,7 +147,7 @@ export class HUD {
       $('#btnDrone').classList.toggle('cd', P.droneCD > 0);
       // Context buttons.
       const td = Math.hypot(T.x - P.x, T.z - P.z);
-      $('#btnAct').textContent = t(td < 8 && !P.vehicle ? 'hud.net' : 'hud.bait');
+      $('#btnAct').textContent = t(td < 12 && !P.vehicle ? 'hud.net' : 'hud.bait'); // same 12 m reach as the net launcher
       $('#btnAct').classList.toggle('hot', td < 8 && T.state === 'drowsy');
       // EXIT is always reachable while in a vehicle, flying the drone or under the canopy.
       const out = P.vehicle || G.fpv || P.para;
@@ -162,7 +162,7 @@ export class HUD {
       const nb = G.nav.banner(G.camYaw), el = $('#navBanner');
       el.classList.toggle('hidden', !nb);
       if (nb) { $('#navArrow').textContent = nb.arrow; $('#navDist').textContent = nb.dist >= 1000 ? (nb.dist / 1000).toFixed(1) + ' km' : nb.dist + ' m'; $('#navLabel').textContent = nb.label; }
-      // Raja-cam frame (the view itself is rendered by main.js).
+      // Kumar-cam frame (the view itself is rendered by main.js).
       $('#pip').classList.toggle('hidden', !G.pip);
       $('#btnGate').classList.toggle('hidden', !G.gateOffer); $('#btnGate').textContent = t('gate.btn');
       if (G.pip) $('#pipTxt').textContent = `● ${t('pip')} · ${Math.round(td)} m`;

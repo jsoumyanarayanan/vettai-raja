@@ -121,7 +121,7 @@ export class Player {
     }
     // Wading and swimming: allowed, but slow (2.4 m/s), shoulders above the water.
     const wet = inLake(this.x, this.z, -1);
-    if (wet && !this.swimming && !this.toldSwim) { this.toldSwim = true; G.hint('🏊 Swimming: slow going. A dosed Raja swims to the bank. Wait for him there.'); }
+    if (wet && !this.swimming && !this.toldSwim) { this.toldSwim = true; G.hint('🏊 Swimming: slow going. A dosed Kumar swims to the bank. Wait for him there.'); }
     this.swimming = wet; if (wet) this.speed = Math.min(this.speed, 2.4);
     this.mesh.position.set(this.x, wet ? -0.95 : 0, this.z); this.mesh.rotation.set(0, this.yaw, 0);
     // Firing positions: kneel or go prone when standing still, stand and shoot on the move; then work the bolt.

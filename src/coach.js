@@ -26,11 +26,11 @@ const CSS = `
 const TOOL_HELP = {
   camtrap: 'Plant on a trail you think he uses. It pings you when he passes within 30 m.',
   cage: 'Baited cage. Set it when he is hungry and you have lost him; walk away and wait.',
-  flare: 'Bright light 60 m around: Raja moves away from it and the crowd calms. Use when he heads for people.',
+  flare: 'Bright light 60 m around: Kumar moves away from it and the crowd calms. Use when he heads for people.',
   thermal: 'See him live on the map and through walls for 45 s. Use when you have lost him.',
   megaphone: 'Calms the public (panic stars drop). Use when the stars climb.',
   cracker: 'Thrown 18 m ahead with a loud bang that pulls guards over to look. Use to slip past the cordon.',
-  parachute: 'Lifts you high and lets you glide far. Use when Raja is far away.',
+  parachute: 'Lifts you high and lets you glide far. Use when Kumar is far away.',
   fpv: 'Fly a drone ahead to spot him from the air. Get out of vehicles first.',
   tracker: 'Collar dart: once it hits, he shows on the map all the time. Use at first sight.',
   smoke: 'A cloud that cameras and guards cannot see into for ~14 s. Use when the alert bar fills.',
@@ -39,11 +39,11 @@ const TOOL_HELP = {
 const STEPS = [
   { el: '#stick', t: 'Move', d: 'Drag here to walk. Push further to run.', w: 'Your ranger turns toward where you point.' },
   { el: null, t: 'Look around', d: 'Drag anywhere on the right half of the screen to turn the camera.' },
-  { el: '#btnFire', t: 'Dart', d: 'Tranquilliser dart. 3 hits within about 25 s make Raja drowsy.', w: 'Stand still to kneel for a steadier shot. Get within about 40 m.' },
-  { el: '#btnAct', t: 'Bait / Net', d: 'Drops meat to lure him. When he is drowsy it turns into NET.', w: 'Throw the net within 20 s of him going drowsy, or he wakes up.' },
+  { el: '#btnFire', t: 'Dart', d: 'Tranquilliser dart. 3 hits within about 25 s make Kumar drowsy.', w: 'Stand still to kneel for a steadier shot. Get within about 40 m.' },
+  { el: '#btnAct', t: 'Bait / Net', d: 'Drops meat to lure him. Within 12 m it becomes NET: it tangles an awake tiger for a few seconds (darts hit 1.5× harder) and captures a drowsy one.', w: 'Don\'t net a charging tiger, he tears right through. Net a drowsy one within 20 s.' },
   { el: '#btnJump', t: 'Jump, vault, climb', d: 'Hop over things and do parkour tricks.', w: 'Run straight into a compound wall to climb over it into the zoo.' },
   { el: '#btnReload', t: 'Reload', d: '6 darts per magazine. Reload before you get close.' },
-  { el: '#btnDrone', t: 'Drone scan', d: 'Shows where Raja is for a few seconds, then recharges.', w: 'Use it when the map has no recent sighting.' },
+  { el: '#btnDrone', t: 'Drone scan', d: 'Shows where Kumar is for a few seconds, then recharges.', w: 'Use it when the map has no recent sighting.' },
   { el: '#btnCall', t: 'Call a jeep', d: 'A ranger jeep drives to you. Walk up to it and press ENTER.', w: 'Use when the pink route says hundreds of metres.' },
   { el: '#btnTools', t: 'Tool kit', d: 'Ten special tools. Tap to open the wheel:', tools: true },
   { el: '#minimap', t: 'Map and route', d: 'The pink line leads to the latest sighting or your goal. Tap 🗺️ for the big map.' },
@@ -52,9 +52,10 @@ const STEPS = [
 
 // When a tool would help right now. Each returns a line, or nothing.
 const RULES = [
-  { id: 'sneak', act: 'sneak', icon: '🤫', when: (G, P, T, td) => !P.vehicle && !P.sneak && td > 14 && td < 40 && P.speed > 4.5 && ['roam', 'rest', 'hide', 'drink', 'eat'].includes(T.state) && 'Raja hasn\'t noticed you. <b>Sneak</b> so he doesn\'t bolt.' },
+  { id: 'net', act: 'act', icon: '🕸️', when: (G, P, T, td) => !P.vehicle && P.nets > 0 && td < 11 && !['charge', 'bunch', 'drowsy', 'captured'].includes(T.state) && !(T.netT > 0) && 'He\'s close! Throw the <b>NET</b> to tangle him for a few seconds, then dart.' },
+  { id: 'sneak', act: 'sneak', icon: '🤫', when: (G, P, T, td) => !P.vehicle && !P.sneak && td > 14 && td < 40 && P.speed > 4.5 && ['roam', 'rest', 'hide', 'drink', 'eat'].includes(T.state) && 'Kumar hasn\'t noticed you. <b>Sneak</b> so he doesn\'t bolt.' },
   { id: 'tracker', icon: '📡', when: (G, P, T, td, vis) => vis && td < 32 && !T.collared && T.state !== 'drowsy' && 'He\'s in range. A <b>tracker dart</b> keeps him on your map for good.' },
-  { id: 'flare', icon: '🎆', when: (G, P, T, td) => td < 90 && T.state !== 'drowsy' && G.crowd?.list.some(c => c.active && Math.hypot(c.x - T.x, c.z - T.z) < 30) && 'Raja is near people. A <b>flare</b> pushes him away and calms them.' },
+  { id: 'flare', icon: '🎆', when: (G, P, T, td) => td < 90 && T.state !== 'drowsy' && G.crowd?.list.some(c => c.active && Math.hypot(c.x - T.x, c.z - T.z) < 30) && 'Kumar is near people. A <b>flare</b> pushes him away and calms them.' },
   { id: 'megaphone', icon: '📢', when: G => G.panic > 55 && 'Panic is rising. The <b>megaphone</b> calms the public.' },
   { id: 'smoke', icon: '💨', when: G => G.cordon && !G.cordon.inside && G.cordon.alert > 25 && 'They\'re onto you. Drop <b>smoke</b> to vanish for 14 s.' },
   { id: 'cracker', icon: '🧨', when: (G, P) => G.cordon && !G.cordon.inside && G.cordon.alert < 25 && G.cordon.obs.some(o => o.type === 'guard' && Math.hypot(o.x - P.x, o.z - P.z) < 40) && 'Guard ahead. Throw a <b>firecracker</b> past him to pull him away, then slip through.' },
@@ -106,7 +107,7 @@ export class Coach {
       const line = r.when(G, P, T, td, vis, far); if (!line) continue;
       this.mem.shown[r.id] = (this.mem.shown[r.id] || 0) + 1; this.save();
       this.cool[r.id] = G.time + 150; this.gap = 40;
-      const label = tool ? `Use ${TOOLS[r.id].icon}${P.kit[r.id] > 1 ? ' ×' + P.kit[r.id] : ''}` : r.act === 'sneak' ? 'Sneak 🤫' : 'Call 🚙';
+      const label = tool ? `Use ${TOOLS[r.id].icon}${P.kit[r.id] > 1 ? ' ×' + P.kit[r.id] : ''}` : { sneak: 'Sneak 🤫', call: 'Call 🚙', act: 'Net 🕸️' }[r.act];
       this.tip(line, r.icon, { label, go: () => G.input.pressed.add(tool ? 'tool:' + r.id : r.act) });
       return;
     }

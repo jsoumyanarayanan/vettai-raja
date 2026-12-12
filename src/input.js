@@ -57,8 +57,10 @@ function initTouch(ui) {
     for (const t of e.changedTouches) {
       const btn = t.target.closest?.('[data-act]');
       if (btn) { press(btn.dataset.act); btn.classList.add('down'); btn._tid = t.identifier; continue; }
-      if (t.clientX < innerWidth * 0.45 && stickId === null) {
-        stickId = t.identifier; cx = t.clientX; cy = t.clientY;
+      const mr = document.getElementById('minimap')?.getBoundingClientRect(), mapBottom = mr?.bottom || 0;
+      if (mr && t.clientX >= mr.left && t.clientX <= mr.right && t.clientY >= mr.top && t.clientY <= mr.bottom) { press('map'); continue; } // a tap on the map opens the big map, never the joystick
+      if (t.clientX < innerWidth * 0.45 && stickId === null && t.clientY > mapBottom) {
+        stickId = t.identifier; cx = t.clientX; cy = Math.max(t.clientY, mapBottom + 72); // the stick never draws over the map
         stick.style.left = cx - 70 + 'px'; stick.style.top = cy - 70 + 'px'; stick.classList.add('on');
       } else if (lookId === null) { lookId = t.identifier; lookX = t.clientX; }
     }

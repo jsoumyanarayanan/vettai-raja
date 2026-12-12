@@ -1,4 +1,4 @@
-// Kutti Raja: tiger AI state machine (ROAM, STALK, HIDE, FLEE, CHARGE, DROWSY, CAPTURED).
+// Kumar: tiger AI state machine (ROAM, STALK, HIDE, FLEE, CHARGE, DROWSY, CAPTURED).
 import * as THREE from 'three';
 import { makeRealTiger } from './tigermodel.js';
 import { collide, inLake, world } from './world.js';
@@ -8,6 +8,7 @@ import { angDiff, clamp } from './util.js';
 
 const SPEED = { walk: 3, trot: 7, sprint: 16, swim: 2, drowsy: 1.5 };
 const tmp = { x: 0, z: 0, hit: false };
+const NET_GEO = new THREE.SphereGeometry(1.7, 12, 8), NET_MAT = new THREE.MeshBasicMaterial({ color: 0xe8dcb5, wireframe: true });
 
 export class Tiger {
   // Night/thermal readability: the fur texture itself glows (stripes stay visible).
@@ -58,6 +59,16 @@ export class Tiger {
     const dx = px - this.x, dz = pz - this.z, dist = Math.hypot(dx, dz);
     const env = G.env;
     if (this.state === 'captured') { this.speed = 0; this.anim(dt, G); return; }
+    if (this.netT > 0) { // tangled in the net: he thrashes in place, then tears free angry
+      if (!this.netMesh) { this.netMesh = new THREE.Mesh(NET_GEO, NET_MAT); this.netMesh.position.y = 0.9; this.mesh.add(this.netMesh); }
+      this.netMesh.rotation.y += dt * 2; this.netMesh.scale.setScalar(1 + Math.sin(this.t * 9) * 0.05);
+      this.netT -= dt; this.speed = 0; this.agit = Math.min(1, this.agit + dt * 0.2); this.swipeT = Math.max(this.swipeT, 0.3 * Math.abs(Math.sin(this.t * 7)));
+      if (G.time - this.lastHit > 8) this.dose = Math.max(0, this.dose - 0.04 * dt);
+      if (this.dose >= 1) { this.netT = 0; this.setState('drowsy'); this.drowsyT = 0; G.say('boss', 'Avan thoonguraan! NET podu, 20 second dhaan!', true); }
+      if (this.netT <= 0) { this.mesh.remove(this.netMesh); this.netMesh = null; }
+      if (this.netT > 0) { /* still tangled */ } else if (this.state !== 'drowsy') { this.setState('flee'); G.say('boss', 'Net-a kizhichittaan! Thirumba dart podu!'); }
+      this.anim(dt, G); return;
+    }
 
     // Dose decays once 10 s pass without a hit.
     if (this.state !== 'drowsy' && G.time - this.lastHit > 10) this.dose = Math.max(0, this.dose - 0.04 * dt);
@@ -239,6 +250,7 @@ export class Tiger {
   dart(dist, env, G) {
     if (G.M.tutorial) { this.dose = 1; this.lastHit = G.time; return 0.34; }
     let d = dist <= 15 ? 0.34 : 0.17;
+    if (this.netT > 0) d *= 1.5; // a netted tiger can't twist away from the dart
     if (this.inWater) d *= 0.6; // only the shoulders show above water
     if (env.night || env.rain > 0.3) d += 0.1 * 0.34;
     this.dose = Math.min(1, this.dose + d); this.lastHit = G.time;

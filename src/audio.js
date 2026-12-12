@@ -41,7 +41,7 @@ export const sfx = {
   miss() { noise(0.25, 'highpass', 3000, 1, 0.15); },
   reload() { tone(500, 0.05, 'square', 0.08); tone(700, 0.05, 'square', 0.08, 0.12); },
   horn() { tone(392, 0.35, 'sawtooth', 0.12); tone(466, 0.35, 'sawtooth', 0.1); },
-  // Comic voice blips for speech bubbles (pitch 1 = adult, lower = Raja).
+  // Comic voice blips for speech bubbles (pitch 1 = adult, lower = Kumar).
   voice(pitch = 1, n = 5) { for (let i = 0; i < n; i++) tone(180 * pitch * (0.85 + Math.random() * 0.35), 0.06, 'square', 0.035, i * 0.075); },
   whoosh() { tone(420, 0.12, 'sawtooth', 0.03); tone(260, 0.14, 'sawtooth', 0.025, 0.06); },
   ping() { tone(1320, 0.12, 'sine', 0.2); tone(1760, 0.18, 'sine', 0.15, 0.1); },

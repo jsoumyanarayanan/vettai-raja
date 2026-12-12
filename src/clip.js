@@ -1,5 +1,5 @@
 // Auto-captured share clip: the game canvas is composited into a 9:16 frame (title band, action, watermark)
-// and recorded with MediaRecorder. Recording restarts every 12 s until Raja is drowsy, then runs through
+// and recorded with MediaRecorder. Recording restarts every 12 s until Kumar is drowsy, then runs through
 // the capture and stops 2.3 s into the cutscene, so the kept clip is the last few seconds of the catch.
 import { fmtTime } from './util.js';
 

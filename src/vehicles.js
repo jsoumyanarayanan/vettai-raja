@@ -145,7 +145,14 @@ export class Traffic {
 // Arcade driving for the player's vehicle.
 export function driveVehicle(v, dt, G) {
   const inp = G.input, st = v.stats;
-  const throttle = clamp(inp.move.y * 1.35, -1, 1), steerIn = -inp.move.x; // a phone stick rarely reaches 1.0
+  let throttle = clamp(inp.move.y * 1.35, -1, 1), steerIn = -inp.move.x; // a phone stick rarely reaches 1.0
+  const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));
+  if (inp.isTouch && mag > 0.2) { // point the stick where you want to go; the frame is latched while the thumb is down so the turning camera can't feed back
+    if (v.ref === undefined) v.ref = G.camYaw;
+    const want = v.ref - Math.atan2(inp.move.x, inp.move.y), diff = Math.atan2(Math.sin(want - v.yaw), Math.cos(want - v.yaw));
+    if (inp.move.y < -0.7 && Math.abs(inp.move.x) < 0.45) { throttle = -mag; steerIn = 0; } // pull straight back: brake, then reverse
+    else { steerIn = clamp(diff * 1.8, -1, 1); throttle = mag * (Math.abs(diff) > 1.4 ? 0.55 : 1); }
+  } else v.ref = undefined;
   const grip = (G.env.rain > 0.3 ? 0.7 : 1);
   const top = st.top * (v.hp < st.hp * 0.25 ? 0.6 : 1);
   if (throttle > 0.1) v.speed += st.accel * throttle * dt;
@@ -154,7 +161,7 @@ export function driveVehicle(v, dt, G) {
   v.speed = clamp(v.speed, -top * 0.35, top);
   // Off-road: a mild cap (the jeep ignores it). Every vehicle stays well above a sprint (9 m/s).
   if (!G.onRoadAt(v.x, v.z) && v.kind !== 'jeep') v.speed = clamp(v.speed, -top * 0.3, top * (v.kind === 'auto' ? 0.75 : 0.82));
-  const speedFactor = clamp(Math.abs(v.speed) / 6, 0, 1) * (v.speed >= 0 ? 1 : -1);
+  const speedFactor = Math.max(throttle > 0.1 ? 0.45 : 0, clamp(Math.abs(v.speed) / 6, 0, 1)) * (v.speed >= 0 ? 1 : -1); // can turn while pulling away
   v.steer += (steerIn - v.steer) * Math.min(1, dt * 8);
   v.yaw += v.steer * st.handling * grip * speedFactor * dt;
   const ox = v.x, oz = v.z;

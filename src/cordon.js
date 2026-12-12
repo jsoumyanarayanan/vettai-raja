@@ -168,7 +168,7 @@ export class Cordon {
     // Crossing into tiger territory.
     if (!this.inside && inZoo(P.x, P.z) && !this.caught) {
       this.inside = true; sfx.success();
-      G.hud.toast('🐯 TIGER TERRITORY. You slipped through the cordon. Find Raja, quietly.', 4);
+      G.hud.toast('🐯 TIGER TERRITORY. You slipped through the cordon. Find Kumar, quietly.', 4);
       G.say('boss', '(whisper) Vetri… nee ulla vandhuttiya?! Seri, seekiram pidi, yaarukkum theriyaama.');
     }
   }

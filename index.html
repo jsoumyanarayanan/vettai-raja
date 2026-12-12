@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#e8862a">
-<title>Kutti Raja Escape · Vandalur Puli Rescue (a fictional game)</title>
+<title>Kumar Escape · Vandalur Puli Rescue (a fictional game)</title>
 <meta name="claude:search" content="A low-poly 3D open-world browser game in the style of classic GTA, set on a compressed map of Vandalur near Chennai. You play a rookie forest guard who tracks a cartoon tiger by pugmarks, borrows autos and buses, keeps city panic low, and sedates and nets the tiger to bring it home safely. It has story missions, a daily rescue challenge and a shareable newspaper-style result card. Tanglish humour, mobile touch controls.">
-<meta name="description" content="A GTA-style open-world browser game set in Vandalur, Chennai. Track, dart and safely bring cartoon tiger Kutti Raja home. A fictional game.">
+<meta name="description" content="A GTA-style open-world browser game set in Vandalur, Chennai. Track, dart and safely bring cartoon tiger Kumar home. A fictional game.">
 <meta property="og:image" content="https://jsoumyanarayanan.github.io/vettai-raja/og.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta property="og:title" content="Kutti Raja Escape: daily puli rescue game">
-<meta property="og:description" content="Borrow autos, dodge Breaking Bala, keep panic low and get Kutti Raja home. Daily rescue, can you beat my time? (Game · fiction)">
+<meta property="og:title" content="Kumar Escape: daily puli rescue game">
+<meta property="og:description" content="Borrow autos, dodge Breaking Bala, keep panic low and get Kumar home. Daily rescue, can you beat my time? (Game · fiction)">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600;700&family=Noto+Sans+Tamil:wght@600;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐯</text></svg>">
@@ -207,7 +207,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
 #kit { font-size: 16px; font-weight: 600; gap: 14px; margin-top: 4px; align-items: center; }
 #ammo b { font-size: 22px; font-weight: 700; } #ammo small { font-size: 15px; opacity: .8; } #ammo svg { width: 26px; height: 14px; fill: #fff; vertical-align: -1px; margin-right: 6px; }
 #ghost { font-size: 13px; letter-spacing: .04em; }
-/* Raja-cam */
+/* Kumar-cam */
 #pip { left: auto; right: calc(24px + var(--safe-r)); top: 158px; width: 150px; height: 150px; border: 2px solid rgba(255,255,255,.85); border-radius: 12px; overflow: visible; }
 #pipTxt { color: #ff4060; font-size: 12px; letter-spacing: .06em; bottom: -20px; text-align: right; }
 /* Subtitles (spoken lines) bottom-centre; notifications (forwards, news) as cards */
@@ -289,6 +289,7 @@ h1 span { color: transparent; background: linear-gradient(90deg, #ff3d8b, #ff9a4
 .big small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 #menu { align-items: flex-start; padding-left: max(5vw, 20px); }
 #menu .card { background: transparent; backdrop-filter: none; border: 0; width: min(440px, 92vw); }
+#menu .t37 { font: 700 14px var(--hud-font, system-ui); letter-spacing: .3em; color: #ffb347; margin: -4px 0 8px; }
 #menu h1 { text-align: left; font-size: clamp(46px, 9vw, 86px); line-height: .9; }
 #menu .ta { text-align: left; font-size: 15px; letter-spacing: .04em; }
 #menu .disc { text-align: left; }
@@ -319,6 +320,21 @@ body:not(.touch) #btnJump { display: none; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes band { from { transform: scaleY(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } #tickerText { padding-left: 0; } }
+/* Phone layout: actions in one cluster on the right, utilities in one labelled bar at the bottom centre. */
+body.touch #btnFire { right: calc(22px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); width: 92px; height: 92px; }
+body.touch #btnJump { right: calc(130px + var(--safe-r)); bottom: calc(22px + var(--safe-b)); width: 64px; height: 64px; }
+body.touch #btnAct { right: calc(36px + var(--safe-r)); bottom: calc(138px + var(--safe-b)); width: 64px; height: 64px; }
+body.touch #btnEnter { right: calc(120px + var(--safe-r)); bottom: calc(106px + var(--safe-b)); width: 60px; height: 60px; }
+body.touch #btnReload, body.touch #btnSneak, body.touch #btnHorn, body.touch #btnDrone, body.touch #btnCall, body.touch #btnTools { top: auto; right: auto; bottom: calc(26px + var(--safe-b)); width: 48px; height: 48px; font-size: 20px; }
+body.touch #btnReload { left: calc(50% - 150px); }
+body.touch #btnSneak, body.touch #btnHorn { left: calc(50% - 88px); }
+body.touch #btnDrone { left: calc(50% - 26px); }
+body.touch #btnCall { left: calc(50% + 36px); }
+body.touch #btnTools { left: calc(50% + 98px); }
+body.touch #controls .btn[data-label]::after { content: attr(data-label); position: absolute; top: 100%; margin-top: 3px; left: 50%; transform: translateX(-50%); font: 700 10px var(--hud-font, system-ui); letter-spacing: .06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; pointer-events: none; }
+body.touch #btnCall span { position: absolute; top: -6px; right: -6px; background: #ffd23f; color: #111; border-radius: 8px; padding: 0 4px; font-size: 10px; }
+body.touch #popup { bottom: calc(104px + var(--safe-b)); font-size: 16px; max-width: min(560px, 60vw); } body.touch #popup b { font-size: 16px; } /* subtitles sit above the utility bar */
+@media (max-width: 700px) { body.touch #btnReload { left: calc(50% - 128px); } body.touch #btnSneak, body.touch #btnHorn { left: calc(50% - 75px); } body.touch #btnDrone { left: calc(50% - 22px); } body.touch #btnCall { left: calc(50% + 31px); } body.touch #btnTools { left: calc(50% + 84px); } }
 </style>
 </head>
 <body>
@@ -328,7 +344,7 @@ body:not(.touch) #btnJump { display: none; }
     <canvas id="minimap" width="520" height="320"></canvas>
     <div id="place"></div>
     <div id="status">
-      <div class="srow" id="sDose" title="Dose on Raja"><svg viewBox="0 0 24 24"><path d="M19 2l3 3-2 2-1-1-5 5 1 1-1 1-1-1-6 6H5v-2l6-6-1-1 1-1 1 1 5-5-1-1z"/></svg><div class="sbar"><i id="dose"></i><u></u><u></u></div></div>
+      <div class="srow" id="sDose" title="Dose on Kumar"><svg viewBox="0 0 24 24"><path d="M19 2l3 3-2 2-1-1-5 5 1 1-1 1-1-1-6 6H5v-2l6-6-1-1 1-1 1 1 5-5-1-1z"/></svg><div class="sbar"><i id="dose"></i><u></u><u></u></div></div>
       <div class="srow off" id="sEye" title="Seen by the cordon"><svg viewBox="0 0 24 24"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z"/></svg><div class="sbar"><i id="stealthBar"></i></div><span id="stealthTxt"></span></div>
       <div class="srow off" id="sRun" title="Sprint"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><div class="sbar"><i id="runBar"></i></div></div>
       <div id="tstate"></div>
@@ -353,16 +369,16 @@ body:not(.touch) #btnJump { display: none; }
     <button class="btn" id="btnFire" data-act="fire" aria-label="Fire dart">DART</button>
     <button class="btn" id="btnAct" data-act="act" aria-label="Net or bait">BAIT</button>
     <button class="btn hidden" id="btnEnter" data-act="enter" aria-label="Enter or exit vehicle">ENTER</button>
-    <button class="btn" id="btnDrone" data-act="drone" aria-label="Drone scan">🛸<span id="droneCd"></span></button>
-    <button class="btn" id="btnReload" data-act="reload" aria-label="Reload">⟳</button>
-    <button class="btn hidden" id="btnHorn" data-act="horn" aria-label="Horn">📯</button>
+    <button class="btn" id="btnDrone" data-label="Scan" data-act="drone" aria-label="Drone scan">🛸<span id="droneCd"></span></button>
+    <button class="btn" id="btnReload" data-label="Reload" data-act="reload" aria-label="Reload">⟳</button>
+    <button class="btn hidden" id="btnHorn" data-label="Horn" data-act="horn" aria-label="Horn">📯</button>
     <button class="btn" id="btnPause" data-act="pause" aria-label="Pause">⏸</button>
     <button class="btn" id="btnMap" data-act="map" aria-label="Map">🗺️</button>
-    <button class="btn" id="btnCall" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
-    <button class="btn hidden" id="btnSneak" data-act="sneak" aria-label="Sneak">🤫</button>
+    <button class="btn" id="btnCall" data-label="Jeep" data-act="call" aria-label="Call ranger vehicle">🚙<span></span></button>
+    <button class="btn hidden" id="btnSneak" data-label="Sneak" data-act="sneak" aria-label="Sneak">🤫</button>
     <button class="btn hidden" id="btnGate" data-act="gate">🪪 Ranger entry</button>
     <button class="btn" id="btnJump" data-act="jump" aria-label="Jump / vault">JUMP</button>
-    <button class="btn" id="btnTools" data-act="tools" aria-label="Tool wheel">🧰</button>
+    <button class="btn" id="btnTools" data-label="Tools" data-act="tools" aria-label="Tool wheel">🧰</button>
     <div id="wheelBack" class="hidden" data-act="tools"></div>
     <div id="toolbar"><div id="wheelLabel">TOOLS</div>
       <button class="btn tool" data-act="tool:camtrap" aria-label="Camera trap">📷<i></i></button>
@@ -385,7 +401,7 @@ body:not(.touch) #btnJump { display: none; }
 
 <div id="menu" class="screen hidden">
   <div class="card">
-    <h1>KUTTI RAJA<br><span>ESCAPE</span></h1>
+    <h1>KUMAR<br><span>ESCAPE</span></h1><div class="t37">T37 · VANDALUR</div>
     <div class="ta">வண்டலூர் புலி மீட்பு · Vandalur Puli Rescue</div>
     <div id="challenge" class="hidden"></div>
     <button class="big" id="btnHunt" style="font-size:26px;padding:18px"><span data-i18n="menu.play">▶ PLAY</span><small id="huntSub"></small></button>
@@ -401,7 +417,7 @@ body:not(.touch) #btnJump { display: none; }
       <button class="big alt" id="btnAssist">🧭</button>
       <button class="big alt" id="btnCtrl">🕹️</button>
     </div>
-    <div class="disc" data-i18n="menu.disc">Pure fiction. Kutti Raja is a cartoon, not any real tiger, and nobody is ever harmed. Real wildlife emergency? Stay indoors, keep away and call 112.</div>
+    <div class="disc" data-i18n="menu.disc">Inspired by the search for tiger T37, nicknamed "Kumar" online, at Vandalur in Dec 2026. Everything in the game is fiction and nobody is harmed. Real wildlife emergency? Stay indoors, keep away and call 112.</div>
   </div>
 </div>
 <div id="missions" class="screen hidden"><div class="card"><h1 style="font-size:32px">MISSIONS</h1><div id="missionList"></div><button class="big alt" data-back>⬅ Back</button></div></div>

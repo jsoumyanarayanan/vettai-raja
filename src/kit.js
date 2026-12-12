@@ -158,7 +158,7 @@ export class Kit {
       const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2020 })); led.position.set(0, 1.22, 0.1); g.add(led);
       g.position.set(fx, 0, fz); g.rotation.y = P.yaw; this.scene.add(g);
       const n = this.placed.filter(p => p.type === 'camtrap').length + 1;
-      this.placed.push({ type: 'camtrap', x: fx, z: fz, mesh: g, n }); G.hint(`📷 Camera trap #${n} placed. It reports Raja within 30 m.`);
+      this.placed.push({ type: 'camtrap', x: fx, z: fz, mesh: g, n }); G.hint(`📷 Camera trap #${n} placed. It reports Kumar within 30 m.`);
     } else if (id === 'cage') {
       const g = new THREE.Group(), bar = mat(0x2d2d2d);
       for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2, 0.08), bar); b.position.set(i * 0.5, 1, s * 1.1); g.add(b); }
@@ -167,7 +167,7 @@ export class Kit {
       g.position.set(fx + Math.sin(P.yaw) * 2, 0, fz + Math.cos(P.yaw) * 2); g.rotation.y = P.yaw; this.scene.add(g);
       const bait = G.placeBait(g.position.x, g.position.z, true);
       this.placed.push({ type: 'cage', x: g.position.x, z: g.position.z, mesh: g, bait });
-      G.hint('🪤 Cage trap set with bait. Step back; if Raja eats it, the door shuts.');
+      G.hint('🪤 Cage trap set with bait. Step back; if Kumar eats it, the door shuts.');
     } else if (id === 'flare') {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a2a }));
       m.position.set(fx, 0.4, fz); this.scene.add(m);
@@ -179,9 +179,9 @@ export class Kit {
       }
       G.panic = Math.max(0, G.panic - 8);
       if (G.cordon) G.cordon.distract(fx, fz, 90);
-      G.hint('🎆 Flare! Raja moves away from the light, crowd calms down.');
+      G.hint('🎆 Flare! Kumar moves away from the light, crowd calms down.');
     } else if (id === 'thermal') {
-      P.thermalT = 45; G.hint('🌡️ Thermal goggles ON for 45 s: Raja shows live on the map and through walls.');
+      P.thermalT = 45; G.hint('🌡️ Thermal goggles ON for 45 s: Kumar shows live on the map and through walls.');
     } else if (id === 'cracker') {
       // Lob it ~18 m ahead: a loud bang that pulls nearby guards over to look.
       const x = P.x + Math.sin(P.yaw) * 18, z = P.z + Math.cos(P.yaw) * 18;

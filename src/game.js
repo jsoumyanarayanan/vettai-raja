@@ -28,7 +28,7 @@ const MODS = [
   { id: 'extraDarts', name: 'Extra darts (+6)' },
   { id: 'monsoon', name: 'Monsoon downpour' },
   { id: 'oneNet', name: 'Only one net' },
-  { id: 'sprinter', name: 'Raja had coffee (faster)' },
+  { id: 'sprinter', name: 'Kumar had coffee (faster)' },
 ];
 const TOD = {
   dawn: { sky: 0xf2b48a, fog: 0xe8b090, sun: 0.9, hemi: 0.75, sunCol: 0xffc48a, night: false, elev: 0.25 },
@@ -82,12 +82,11 @@ export class Game {
     this.camYaw = this.player.yaw;
     if (M.extraDarts) this.player.reserve += 12;
     if (M.oneNet) this.player.nets = 2;
-    if (M.fewDarts) this.player.reserve = Math.min(this.player.reserve, Math.max(0, 8 - this.player.mag));
     this.tiger = new Tiger(this.scene, M.tiger[0], M.tiger[1], { quality: this.quality, swim: M.swim, escape: M.escape, dose0: M.dose0, panic0: M.tutorial ? 0 : 25 });
     if (M.sprinter) this.tiger.sprintBoost = 1.15;
     this.tiger.glow?.(this.env.night ? 0.35 : 0);
     this.setupGhost();
-    // Escape cutscene: Raja's transport cage sits right in front of the ranger, and he bursts out.
+    // Escape cutscene: Kumar's transport cage sits right in front of the ranger, and he bursts out.
     this.escapeCage = null;
     if (M.escapeIntro) {
       const P = this.player, a = P.yaw = this.camYaw = Math.atan2(-P.x, -P.z); // face roughly toward the map centre
@@ -243,7 +242,7 @@ export class Game {
   }
   honkNear(v) { if (Math.hypot(v.x - this.player.x, v.z - this.player.z) < 60) sfx.horn(); }
   tigerEscaped() { this.fail(`${this.cfg.tigerName} crossed into Perungalathur. Operation zone breached!`); }
-  get tigerName() { return this.cfg.tigerName || 'Kutti Raja'; }
+  get tigerName() { return this.cfg.tigerName || 'Kumar'; }
 
   // ---------- Frame ----------
   update(dt) {
@@ -253,7 +252,7 @@ export class Game {
     if (!this.over && consume('pause')) { this.hud.pause(true); this.paused = true; return; }
     if (this.over) { this.pip = false; this.updateCutscene(dt); return; }
     if (this.rewardNote && !this.introT) { this.coach.reward(...this.rewardNote); this.rewardNote = null; }
-    if (this.introT > 0) { // skippable opening swoop: clock frozen, Raja on show
+    if (this.introT > 0) { // skippable opening swoop: clock frozen, Kumar on show
       this.introT -= dt;
       if (this.escapeCage && !this.burst && this.introT < this.introLen - 1.6) this.breakOut();
       this.vehicles = this.traffic.list;
@@ -269,7 +268,7 @@ export class Game {
     // Shared context for actors.
     this.input = input;
     this.playerNoise = P.noise(this.env);
-    if (consume('torch') && this.env.night) { this.lights.torch.visible = !this.lights.torch.visible; this.hint(this.lights.torch.visible ? '🔦 Torch ON (Raja can see it from 50 m)' : '🔦 Torch OFF'); }
+    if (consume('torch') && this.env.night) { this.lights.torch.visible = !this.lights.torch.visible; this.hint(this.lights.torch.visible ? '🔦 Torch ON (Kumar can see it from 50 m)' : '🔦 Torch OFF'); }
     this.playerLit = this.env.night && this.lights.torch.visible;
     this.fireCD -= dt;
     if (this.autoReloadT > 0 && (this.autoReloadT -= dt) <= 0) this.reload();
@@ -311,7 +310,7 @@ export class Game {
     if (visible) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'seen' }; this.unseenT = 0; if (!T.spotted) { T.spotted = true; this.say('boss', `${this.tigerName}-a paathutta! Dart ready pannu!`); this.reveal(td); } }
     else this.unseenT += dt;
     if (P.droneT > 0) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
-    // Raja-cam: a live corner feed whenever we can see or track him but he is not right next to us.
+    // Kumar-cam: a live corner feed whenever we can see or track him but he is not right next to us.
     this.pip = !!this.pipCam && td > 15 && td < 400 && T.state !== 'captured' && (visible || T.collared || P.thermalT > 0 || P.droneT > 0 || !!this.fpv?.seen);
     if (this.pip) { const a = this.time * 0.25 + T.yaw + 2.4; this.pipCam.position.set(T.x + Math.sin(a) * 7, 2.6, T.z + Math.cos(a) * 7); this.pipCam.lookAt(T.x, 0.9, T.z); }
     this.stats.place = placeName(T.x, T.z);
@@ -332,7 +331,7 @@ export class Game {
     // Enter / exit vehicles.
     const nearV = P.vehicle ? null : this.nearestVehicle(7);
     this.nearV = nearV;
-    // Ranger entry: Raja is inside the zoo and we are not. Officials get waved through the gate (not in the stealth mission).
+    // Ranger entry: Kumar is inside the zoo and we are not. Officials get waved through the gate (not in the stealth mission).
     this.gateOffer = !this.M.cordon && !this.M.tutorial && !P.para && inZoo(this.tiger.x, this.tiger.z) && !inZoo(P.x, P.z);
     if (this.gateOffer && !this.gateHinted) { this.gateHinted = true; this.hint(tr('gate.hint')); }
     if (consume('gate') && this.gateOffer) this.enterZoo();
@@ -449,7 +448,7 @@ export class Game {
     f.mesh.position.set(f.x, f.alt + Math.sin(this.time * 3) * 0.2, f.z); f.mesh.rotation.y = f.yaw; f.mesh.children.slice(1).forEach(r => r.rotation.y += 0.9);
     // Camera eye: zoom lens in the day, thermal at night sees through canopy.
     const td = Math.hypot(T.x - f.x, T.z - f.z), canSee = td < 45 && (this.env.night || world.coverAt(T.x, T.z) < 0.6);
-    if (canSee) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' }; if (!f.seen) { f.seen = true; this.stats.droneSeen = true; sfx.ping(); this.say('boss', '🚁 Un drone camera-la Raja theriyuraan! Map-la mark pannitten.'); } }
+    if (canSee) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' }; if (!f.seen) { f.seen = true; this.stats.droneSeen = true; sfx.ping(); this.say('boss', '🚁 Un drone camera-la Kumar theriyuraan! Map-la mark pannitten.'); } }
     if (td < 12 && f.alt < 14) T.panic = Math.min(100, T.panic + dt * 10);   // a low drone spooks him
     if (consume('fire')) {
       if (P.baits > 0) { P.baits--; this.placeBait(f.x, f.z); this.hint('🍖 Bait dropped from the drone.'); } else this.hint('No bait left.');
@@ -512,7 +511,7 @@ export class Game {
         if (this.M.maxCivHits && this.stats.civHits >= this.M.maxCivHits) this.fail('Too many civilians got sleepy darts. Operation suspended!');
       } else if (hitTiger && tracker) {
         T.collared = true; this.stats.collared = true; sfx.success(); this.hud.hitMarker();
-        this.say('boss', '📡 Collar dart hit! Raja ippo map-la live-aa theriyuvaan. Super, Vetri!');
+        this.say('boss', '📡 Collar dart hit! Kumar ippo map-la live-aa theriyuvaan. Super, Vetri!');
       } else if (hitTiger) {
         const d = T.dart(dist, this.env, this);
         if (d === 0) { this.hint('💦 Water-la dart vela seyyadhu! Bait vechu karaikku kootitu vaa.'); sfx.miss(); return; }
@@ -542,8 +541,10 @@ export class Game {
     const P = this.player, T = this.tiger;
     if (P.nets <= 0) return this.hint('Net illa! Backup varum varaikum wait… (no nets left)');
     P.nets--;
-    if (T.state === 'drowsy') this.capture();
-    else { this.hint('Net waste! Avan muzhichirukaan. Mudhalla dart podu.'); T.setState('charge'); void d; }
+    if (T.state === 'drowsy') return this.capture();
+    if (['charge', 'bunch'].includes(T.state) || T.netT > 0) { this.hint('Net waste! Charge-la net nikkaadhu. Dodge pannu!'); return; } // mid-charge he tears straight through
+    T.netT = d < 7 ? 5 : 4; T.speed = 0; sfx.hit(); navigator.vibrate?.(60); // closer throw, better wrap
+    this.hint(`🕸️ Net on ${this.tigerName}! ${Math.round(T.netT)} s: dart him now (darts hit 1.5× harder).`);
   }
   dropBait() {
     const P = this.player;
@@ -717,7 +718,7 @@ export class Game {
   updateCordonObjective() {
     const T = this.tiger, C = this.cordon;
     this.hud.objective(!C.inside ? (input.isTouch ? '1/3 · Sneak (🤫) past the cordon into the zoo. Stay out of the red cones, 🧨 to distract.' : '1/3 · Sneak (C) past the cordon into the zoo. Stay out of the red cones, 6 = 🧨 distract.')
-      : T.state === 'drowsy' ? '3/3 · NET him now!' : '2/3 · Find and dart Raja. Patrols still sweep the edge.');
+      : T.state === 'drowsy' ? '3/3 · NET him now!' : '2/3 · Find and dart Kumar. Patrols still sweep the edge.');
   }
 
   // ---------- Tutorial ----------
@@ -730,7 +731,7 @@ export class Game {
     const steps = [
       { text: input.isTouch ? '1/5 · Left side drag panni gate-kku po (green marker)' : '1/5 · WASD / arrows to walk to the gate (green marker)', at: at('gate'), r: 6 },
       { text: input.isTouch ? '2/5 · Stick-a full-aa thallu = sprint. Pugmarks kitta po' : '2/5 · Hold Shift to sprint to the pugmarks', at: at('gate', 30, -20), r: 6 },
-      { text: '3/5 · Orange pugmarks follow pannu. Raja inga dhaan irukkaan', at: [T.x, T.z], r: 20 },
+      { text: '3/5 · Orange pugmarks follow pannu. Kumar inga dhaan irukkaan', at: [T.x, T.z], r: 20 },
       { text: input.isTouch ? '4/5 · DART button press pannu (25 m range)' : '4/5 · Press Space (or click) to fire a dart', at: null },
       { text: input.isTouch ? '5/5 · Avan thoonguraan! NET button!' : '5/5 · He is drowsy! Press F to throw the net', at: null },
     ];
@@ -794,7 +795,7 @@ export class Game {
   }
 
   // ---------- Guidance, wheel, intro, ghost ----------
-  // What the blue route points at: the current objective, else Raja's freshest trace, else the nearest supply crate.
+  // What the blue route points at: the current objective, else Kumar's freshest trace, else the nearest supply crate.
   navTarget() {
     const P = this.player, T = this.tiger, K = this.knownTiger;
     if (this.goalAt) return { x: this.goalAt[0], z: this.goalAt[1], label: tr('nav.goal') };
@@ -815,7 +816,7 @@ export class Game {
     this.camYaw = G.yaw; this.timeLeft = Math.max(5, this.timeLeft - 15);
     this.hud.flash?.(); this.hint(tr('gate.done')); this.nav.recalc = 0;
   }
-  // Mission over: cut every loop at once (chase drums, engine, rain). Only the success sting and Raja's line remain.
+  // Mission over: cut every loop at once (chase drums, engine, rain). Only the success sting and Kumar's line remain.
   quiet() { setEngine(false); setIntensity(0); setRain(0); }
   shake(a) { this.shakeT = Math.max(this.shakeT || 0, 0.4); this.shakeAmt = a; }
   // Parkour tricks: name on screen, style points, combos within 2.5 s.
@@ -847,7 +848,7 @@ export class Game {
     }
     const T = this.tiger, P = this.player, k = 1 - this.introT / this.introLen;
     const e = k < 0.45 ? 0 : (k - 0.45) / 0.55, s = e * e * (3 - 2 * e);
-    const a = k * 1.6 + T.yaw, ox = T.x + Math.sin(a) * 11, oz = T.z + Math.cos(a) * 11; // orbit Raja first
+    const a = k * 1.6 + T.yaw, ox = T.x + Math.sin(a) * 11, oz = T.z + Math.cos(a) * 11; // orbit Kumar first
     const ex = P.x - Math.sin(this.camYaw) * 6.5, ez = P.z - Math.cos(this.camYaw) * 6.5; // then swoop to the chase view
     const hy = 4 + Math.sin(s * Math.PI) * 45;
     this.camera.position.set(ox + (ex - ox) * s, hy * (1 - s) + 3.3 * s, oz + (ez - oz) * s);
