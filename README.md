@@ -89,6 +89,11 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - **Living world:** detailed ground, grass that sways around you (thick in the zoo and forest, sparse in town), a sky with sun glow, stars at night, dust in daylight, fireflies after dark.
 - **Map:** the minimap now draws every real lake and pond plus the same houses that stand in the world. The route chip sits below the minimap on phones instead of covering it.
 
+## v12: real-world look, first-sighting cinematic
+- **Matched to the satellite view** of Vandalur: the zoo and reserve forest are now woodland, with round dark tree crowns (about 40 to 60% cover, as the satellite shows) over tan laterite earth with shaded patches. Crowns near the camera dissolve so the forest never blocks your view. The town west of GST Road has packed rooftops instead of scattered houses.
+- **First sighting:** a beat of slow motion, letterbox bars, the camera swings onto Raja with a tighter lens, and a title card shows his distance and a tip.
+- Low-end phones get simpler tree crowns and a smaller forest ring.
+
 ## Develop
 ```bash
 npm install

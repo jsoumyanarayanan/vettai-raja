@@ -349,12 +349,12 @@ export function buildWorld(scene, quality) {
     const nearRoad = (x, z, pad) => (segGrid.get(sk(x, z)) || []).some(([ax, az, bx, bz, hw]) => distToSeg(x, z, ax, az, bx, bz) < hw + pad);
     const osmBoxes = bldg.slice();
     for (const r of MAP.roads) {
-      if (r.kind === 'path' || bldg.length > 1800) continue;
+      if (r.kind === 'path' || bldg.length > 3600) continue;
       for (let i = 0; i < r.pts.length - 1; i++) {
         const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 12) continue;
         const ux = (bx - ax) / L, uz = (bz - az) / L, yaw = Math.atan2(ux, uz);
-        for (let t = 8; t < L - 8; t += 16 + rnd() * 10) for (const s of [1, -1]) {
-          if (rnd() > (r.kind === 'local' ? 0.7 : 0.55)) continue;
+        for (let t = 7; t < L - 7; t += 11 + rnd() * 5) for (const s of [1, -1]) { // packed rooftops, as on the satellite view
+          if (rnd() > (r.kind === 'local' ? 0.92 : 0.8)) continue;
           const w = 8 + rnd() * 6, d = 8 + rnd() * 6, off = r.width / 2 + 3 + d / 2;
           const x = ax + ux * t + uz * s * off, z = az + uz * t - ux * s * off;
           if (Math.abs(x) > MAP.half - 20 || Math.abs(z) > MAP.half - 20) continue;

@@ -127,7 +127,7 @@ export class Game {
     this.train = null; this.trainT = M.train ? 20 : 60 + rnd() * 60;
     this.tipT = 4; this.fwdT = 15; this.chatT = 6; this.unseenT = 0;
     this.knownTiger = null; this.cutT = 0; this.firstTip = false;
-    this.goalAt = null; this.thermalOn = false; this.gateHinted = false; this.gateOffer = false; this.nav.hide(); this.slowT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
+    this.goalAt = null; this.thermalOn = false; this.gateHinted = false; this.gateOffer = false; this.nav.hide(); this.slowT = 0; this.revealT = 0; this.wheelOpen = false; this.hud.wheel?.(false);
     this.trail = [[Math.round(this.player.x), Math.round(this.player.z)]]; this.trailT = 0; // 1 Hz path for ghost challenges
     Object.assign(this.stats, { tricks: 0, style: 0, usedPara: false, droneSeen: false, maxAlert: 0, thirstyCatch: false, collared: false });
     this.introT = M.tutorial || this.skipIntro ? 0 : M.escapeIntro ? 4.6 : 3.4; this.introLen = this.introT; this.burst = false;
@@ -308,7 +308,7 @@ export class Game {
     // Seen state for HUD + "last known" marker.
     const td = Math.hypot(T.x - P.x, T.z - P.z);
     const visible = td < (this.env.night ? 28 : this.env.rain > 0.3 ? 45 : 90) && world.coverAt(T.x, T.z) < 0.6 || td < 14;
-    if (visible) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'seen' }; this.unseenT = 0; if (!T.spotted) { T.spotted = true; this.say('boss', `${this.tigerName}-a paathutta! Dart ready pannu!`); } }
+    if (visible) { this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'seen' }; this.unseenT = 0; if (!T.spotted) { T.spotted = true; this.say('boss', `${this.tigerName}-a paathutta! Dart ready pannu!`); this.reveal(td); } }
     else this.unseenT += dt;
     if (P.droneT > 0) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
     // Raja-cam: a live corner feed whenever we can see or track him but he is not right next to us.
@@ -872,6 +872,12 @@ export class Game {
   }
 
   // ---------- Camera ----------
+  // First sighting: a beat of slow motion, letterbox bars, the camera swings onto him and the lens tightens.
+  reveal(td) {
+    if (this.M.tutorial) return;
+    this.revealT = 2.2; this.slowT = Math.max(this.slowT, 1.1); sfx.roar(Math.min(60, td));
+    this.hud.reveal?.(this.tigerName, Math.round(td), this.tiger.injured);
+  }
   updateCamera(dt) {
     const P = this.player, v = P.vehicle;
     if (input.look) { this.camYaw += input.look; this.lookIdle = 0; } else this.lookIdle += dt;
@@ -894,8 +900,9 @@ export class Game {
     const moving = v ? Math.abs(v.speed) > 1 : P.speed > (steer ? 0.3 : 1.5) && fwd;
     if (this.introT > 0) return this.updateIntro(dt);
     if (this.lookIdle > (v ? 0.6 : 0.8) && moving) this.camYaw += angDiff(this.camYaw, followYaw) * Math.min(1, dt * (v ? 3 : steer ? 3.2 : 1.1 + Math.min(1.2, P.speed * 0.12)));
+    if (this.revealT > 0) { this.revealT -= dt; const T = this.tiger; this.camYaw += angDiff(this.camYaw, Math.atan2(T.x - P.x, T.z - P.z)) * Math.min(1, dt * 5); this.lookIdle = 0; }
     // Speed feel: the lens widens and the camera pulls back as speed builds.
-    const spd = v ? Math.abs(v.speed) : P.speed, fov = 62 + Math.min(16, Math.max(0, spd - 6) * 0.65);
+    const spd = v ? Math.abs(v.speed) : P.speed, fov = this.revealT > 0 ? 46 : 62 + Math.min(16, Math.max(0, spd - 6) * 0.65);
     if (Math.abs(this.camera.fov - fov) > 0.1) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 3); this.camera.updateProjectionMatrix(); }
     const dist = (v ? (v.kind.includes('bus') ? 18 : v.kind === 'bike' ? 7 : 10) : 6.5) + Math.min(3, spd * 0.08);
     const h = v ? (v.kind.includes('bus') ? 8 : 4.5) : 3.3;

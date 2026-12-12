@@ -18,9 +18,11 @@ export function detailGround(material) {
         { float big = vn(vWp.xz * 0.045), mid = vn(vWp.xz * 0.33), fine = vn(vWp.xz * 2.1);
           float green = clamp((diffuseColor.g - diffuseColor.r) * 7.0 + 0.45, 0.0, 1.0);
           vec3 dirt = diffuseColor.rgb * (0.8 + 0.32 * fine) * mix(vec3(1.08, 0.98, 0.86), vec3(0.9, 0.86, 0.8), mid);
-          vec3 grass = diffuseColor.rgb * mix(vec3(0.72, 0.86, 0.55), vec3(1.12, 1.08, 0.78), mid) * (0.88 + 0.22 * fine);
+          // Woodland as seen on satellite: tan laterite earth broken by dark patches under the tree crowns.
+          float pch = smoothstep(0.4, 0.62, vn(vWp.xz * 0.07) * 0.65 + vn(vWp.xz * 0.29) * 0.35);
+          vec3 earth = vec3(0.5, 0.4, 0.25) * (0.86 + 0.28 * fine), under = vec3(0.15, 0.21, 0.09) * (0.8 + 0.4 * mid);
+          vec3 grass = mix(earth, under, pch);
           vec3 c = mix(dirt, grass, green);
-          c = mix(c, c * vec3(1.15, 1.05, 0.8), smoothstep(0.62, 0.9, big) * green); // dry patches in the scrub
           diffuseColor.rgb = c * (0.82 + 0.3 * big); }`);
   };
 }
@@ -46,7 +48,7 @@ export function buildScenery(scene, quality, groundCanvas) {
   };
   const grass = new THREE.InstancedMesh(geo, gmat, N); grass.frustumCulled = false; grass.receiveShadow = true;
   scene.add(grass);
-  const d = new THREE.Object3D(), col = new THREE.Color(), dry = new THREE.Color(0xb8a55e), lush = new THREE.Color(0x5f8f34);
+  const d = new THREE.Object3D(), col = new THREE.Color(), dry = new THREE.Color(0xb8a55e), lush = new THREE.Color(0x7d8f3c);
   let cx = 1e9, cz = 1e9;
   const relay = (x0, z0) => {
     let n = 0;
@@ -61,6 +63,39 @@ export function buildScenery(scene, quality, groundCanvas) {
       grass.setColorAt(n++, col.copy(dry).lerp(lush, gr * (0.6 + 0.4 * h)).multiplyScalar(0.85 + h2 * 0.3));
     }
     grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  };
+
+  // --- Woodland ring: round dark crowns near the ranger wherever the land is forest (40-60% canopy, like the satellite view) ---
+  const TR = quality.low ? 85 : 130, TC = 5.6, TN = quality.low ? 1100 : 2800;
+  const crownG = new THREE.IcosahedronGeometry(1, quality.low ? 0 : 1); crownG.scale(1, 0.72, 1);
+  const trunkG = new THREE.CylinderGeometry(0.14, 0.22, 1, 5); trunkG.translate(0, 0.5, 0);
+  const crownM = new THREE.MeshLambertMaterial({ flatShading: true });
+  crownM.onBeforeCompile = sh => { // crowns between the camera and the ranger dissolve, so the forest never blinds the view
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (distance(vCw, cameraPosition) < 9.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < (9.0 - distance(vCw, cameraPosition)) / 3.0) discard;');
+  };
+  const crowns = new THREE.InstancedMesh(crownG, crownM, TN * 2);
+  const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x4a3626 }), TN);
+  for (const m of [crowns, trunks]) { m.frustumCulled = false; m.castShadow = quality.shadows; m.receiveShadow = true; scene.add(m); }
+  const leaf = [0x2f4a1c, 0x3b5a22, 0x26401a, 0x4a6a2a, 0x556b2f];
+  let tx = 1e9, tz = 1e9;
+  const relayTrees = (x0, z0) => {
+    let n = 0, c = 0;
+    for (let ix = Math.floor((x0 - TR) / TC); ix * TC < x0 + TR && n < TN; ix++) for (let iz = Math.floor((z0 - TR) / TC); iz * TC < z0 + TR && n < TN; iz++) {
+      const h = Math.abs(Math.sin(ix * 91.7 + iz * 47.3) * 24634.6) % 1, h2 = Math.abs(Math.sin(ix * 13.1 + iz * 71.9) * 8314.2) % 1, h3 = Math.abs(Math.sin(ix * 5.3 + iz * 29.7) * 1931.7) % 1;
+      const x = (ix + 0.15 + h * 0.7) * TC, z = (iz + 0.15 + h2 * 0.7) * TC;
+      if ((x - x0) ** 2 + (z - z0) ** 2 > TR * TR || Math.abs(x) > MAP.half - 3 || Math.abs(z) > MAP.half - 3) continue;
+      const gr = greenAt(x, z); if (h3 > gr * 0.8) continue;
+      if (onRoad(x, z) || inLake(x, z, 2) || collide(x, z, 1.5).hit) continue;
+      const s = 2.2 + h * 2.6, th = 1.6 + h2 * 2.2;
+      d.position.set(x, 0, z); d.rotation.set(0, h * 6.28, 0); d.scale.set(1, th + s * 0.3, 1); d.updateMatrix(); trunks.setMatrixAt(n++, d.matrix);
+      for (let k = 0; k < (h3 < 0.25 ? 2 : 1); k++) { // a second, offset clump makes bigger trees read as rounder canopies
+        d.position.set(x + (k ? (h - 0.5) * s : 0), th + s * 0.55 + k * 0.4, z + (k ? (h2 - 0.5) * s : 0)); d.scale.set(s * (k ? 0.75 : 1), s * (k ? 0.7 : 0.8), s * (k ? 0.75 : 1)); d.updateMatrix();
+        crowns.setMatrixAt(c, d.matrix); crowns.setColorAt(c++, col.setHex(leaf[Math.floor(h2 * leaf.length)]).multiplyScalar(0.85 + h * 0.3));
+      }
+    }
+    trunks.count = n; crowns.count = c; trunks.instanceMatrix.needsUpdate = crowns.instanceMatrix.needsUpdate = true; if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
   };
 
   // --- Sky dome: zenith to horizon gradient with a sun glow; the horizon matches the fog so the edge disappears ---
@@ -98,6 +133,7 @@ export function buildScenery(scene, quality, groundCanvas) {
     update(t, cam, x, z) {
       wind.value = t;
       if (Math.hypot(x - cx, z - cz) > R * 0.3) { cx = x; cz = z; relay(x, z); }
+      if (Math.hypot(x - tx, z - tz) > TR * 0.25) { tx = x; tz = z; relayTrees(x, z); } // shortcut: ring trees are scenery only (no trunk colliders, not counted as tiger cover); add colliders if players complain about walking through trunks
       sky.position.copy(cam.position);
       const a = pg.attributes.position.array;
       for (let i = 0; i < P; i++) { // drift, and wrap around the camera

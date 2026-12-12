@@ -86,6 +86,13 @@ export class HUD {
   toast(text, sec = 2.5) { const t = $('#toast'); t.textContent = text; t.className = ''; this.toastT = sec; }
   objective(text) { $('#objective').textContent = text; }
   flashRoar() { const r = $('#roar'); r.classList.remove('show'); void r.offsetWidth; r.classList.add('show'); navigator.vibrate?.(80); }
+  reveal(name, d, injured) {
+    let el = $('#reveal');
+    if (!el) { el = document.createElement('div'); el.id = 'reveal'; el.innerHTML = '<i class="bt"></i><i class="bb"></i><div class="rv"><b></b><span></span></div>'; document.body.appendChild(el); }
+    el.querySelector('b').textContent = `${name.toUpperCase()} · ${d} m`;
+    el.querySelector('span').textContent = injured ? 'Limping and angry. Stand still to kneel, then dart.' : 'Spotted. Stand still to kneel, then dart.';
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); navigator.vibrate?.([40, 60, 140]);
+  }
   hurt() { const h = $('#hurt'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); navigator.vibrate?.([60, 40, 120]); }
   hitMarker() { const h = $('#hitm'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); navigator.vibrate?.(30); }
   pause(on) { $('#pauseScreen').classList.toggle('hidden', !on); if (on) { suspendAudio(); $('#btnResume').focus(); } else resumeAudio(); }
