@@ -11,6 +11,7 @@ import { sfx, setEngine, setRain, setIntensity } from './audio.js';
 import { clamp, angDiff, mulberry32, pick, rescueNo } from './util.js';
 import { makeVehicle } from './models.js';
 import { Kit, TOOLS } from './kit.js';
+import { Coach } from './coach.js';
 import { Cordon } from './cordon.js';
 import { inZoo } from './world.js';
 import { Nav, gatePoints } from './nav.js';
@@ -100,8 +101,10 @@ export class Game {
     }
     if (M.tutorial) { this.tiger.setState('hide'); this.tiger.target = { hideFor: 1e9 }; this.tiger.lastHit = 1e9; this.tutStep = 0; this.layTutorialTrail(); }
     this.kit.reset(this);
+    const P0 = this.player, count = { thermal: () => P0.kit.thermal, drone: () => P0.kit.fpv, darts: () => P0.reserve }[reward?.id], before = count?.();
     if (reward && reward.id !== 'jeep' && reward.id !== 'time') reward.apply(M, this); // after the kit reset, so it sticks
-    if (reward) this.rewardNote = reward.label;
+    this.rewardNote = reward ? [reward, before, count?.()] : null;
+    if (!this.coach) this.coach = new Coach(this); this.coach.reset();
     if (M.cordon) {
       // Start outside the cordon: walk the spawn outward until it is well clear of the zoo wall.
       const Z = MAP.zoo, zc = [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
@@ -137,7 +140,6 @@ export class Game {
     setRain(this.env.rain);
     this.startLine = M.tutorial ? 'Vetri, first day-aa? Bayapadaadha. Naan solradha pannu.' : this.bag('start');
     if (!this.introT) this.say('boss', this.startLine);
-    if (this.rewardNote) { this.hint('🎁 ' + this.rewardNote.replace('Reward: ', '').replace(' next episode', '')); this.rewardNote = null; }
     this.running = true; this.paused = false;
   }
 
@@ -193,6 +195,7 @@ export class Game {
     hemi.intensity = T.hemi * rainDim; sun.intensity = T.sun * rainDim; sun.color.set(T.sunCol);
     if (T.night) { hemi.color.set(0x9db8ff); hemi.groundColor.set(0x2a3040); } else { hemi.color.set(0xdfefff); hemi.groundColor.set(0x6b5a3a); }
     this.tiger?.glow?.(T.night ? 0.35 : 0);
+    world.scenery?.setSky(T, this.env.rain);
     this.sunOffset = new THREE.Vector3(Math.cos(T.elev) * 60, Math.sin(T.elev) * 80 + 20, 40);
     this.lights.torch.visible = T.night;
     world.streetBulbs.material.color.set(T.night ? 0xffd98a : 0x555555);
@@ -249,6 +252,7 @@ export class Game {
     this.time += dt;
     if (!this.over && consume('pause')) { this.hud.pause(true); this.paused = true; return; }
     if (this.over) { this.pip = false; this.updateCutscene(dt); return; }
+    if (this.rewardNote && !this.introT) { this.coach.reward(...this.rewardNote); this.rewardNote = null; }
     if (this.introT > 0) { // skippable opening swoop: clock frozen, Raja on show
       this.introT -= dt;
       if (this.escapeCage && !this.burst && this.introT < this.introLen - 1.6) this.breakOut();
@@ -275,6 +279,7 @@ export class Game {
 
     if (consume('tools')) this.setWheel(!this.wheelOpen);
     if (this.fpv) this.updateFpv(dt); else this.handleActions();
+    this.coach.update(dt);
     this.updatePara(dt);
     P.update(dt, G);
     if (T.collared) this.knownTiger = { x: T.x, z: T.z, t: this.time, kind: 'drone' };
@@ -356,9 +361,9 @@ export class Game {
     if (consume('net') || consume('act')) this.action();
     if (consume('bait')) this.dropBait();
     if (consume('map')) this.hud.toggleBigMap();
-    if (consume('call')) this.kit.callVehicle(this);
-    if (consume('sneak')) { P.sneak = !P.sneak; this.hint(P.sneak ? '🤫 Sneaking: slow, quiet, hard to see' : '🏃 Normal pace'); }
-    for (const id of Object.keys(TOOLS)) if (consume('tool:' + id)) { this.kit.use(id, this); this.setWheel(false); }
+    if (consume('call')) { this.kit.callVehicle(this); this.coach.noteUse('call'); }
+    if (consume('sneak')) { P.sneak = !P.sneak; if (P.sneak) this.coach.noteUse('sneak'); this.hint(P.sneak ? '🤫 Sneaking: slow, quiet, hard to see' : '🏃 Normal pace'); }
+    for (const id of Object.keys(TOOLS)) if (consume('tool:' + id)) { const n = P.kit[id]; this.kit.use(id, this); if (P.kit[id] < n) this.coach.noteUse(id); this.setWheel(false); }
   }
   action() {
     const P = this.player, T = this.tiger, d = Math.hypot(T.x - P.x, T.z - P.z);
@@ -674,6 +679,7 @@ export class Game {
     // Sun and torch follow the player.
     const P = this.player;
     this.lights.sun.position.set(P.x + this.sunOffset.x, this.sunOffset.y, P.z + this.sunOffset.z);
+    world.scenery?.update(performance.now() / 1000, this.camera, P.x, P.z);
     this.lights.sun.target.position.set(P.x, 0, P.z); this.lights.sun.target.updateMatrixWorld();
     if (this.lights.torch.visible) {
       const t = this.lights.torch, y = P.vehicle ? P.vehicle.yaw : P.yaw;

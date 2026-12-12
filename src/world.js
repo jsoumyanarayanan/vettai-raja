@@ -111,6 +111,7 @@ export function laneSample(lane, s, out = {}) {
 }
 
 // ---------------- Build ----------------
+import { detailGround, buildScenery } from './scenery.js';
 export const world = { cover: null, coverAt: null, landmarks: {}, minimapBase: null, trainPath: null, streetBulbs: null, lake: null, gateSign: null, enclosure: null, tigerWaypoints: [] };
 
 function ribbon(pts, width, y) {
@@ -165,7 +166,7 @@ export function buildWorld(scene, quality) {
     if (MAP.zooPoly) poly(MAP.zooPoly, '#4f7a35');
   }
   const tex = new THREE.CanvasTexture(gc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ map: tex }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ map: tex })); detailGround(ground.material);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   // Outer skirt so the horizon is not a void.
   const skirt = new THREE.Mesh(new THREE.RingGeometry(S * 0.72, S * 3, 32), mat(0x6b7b45));
@@ -197,7 +198,9 @@ export function buildWorld(scene, quality) {
     m.strokeStyle = r.kind === 'highway' ? '#f4f4f4' : r.kind === 'path' ? '#c9b98a' : '#dcdcdc'; m.lineWidth = Math.max(2, r.width / S * 512 * 1.6);
     m.beginPath(); r.pts.forEach((p, i) => i ? m.lineTo(mp(p[0]), mp(p[1])) : m.moveTo(mp(p[0]), mp(p[1]))); m.stroke();
   }
-  m.fillStyle = '#3d8fd6'; m.beginPath(); m.ellipse(mp(MAP.lake.x), mp(MAP.lake.z), MAP.lake.rx / S * 512, MAP.lake.rz / S * 512, 0, 0, 7); m.fill();
+  m.fillStyle = '#3d8fd6'; // real water shapes on the live map, so the map and the world agree
+  if (MAP.waterPolys) for (const p of MAP.waterPolys) { m.beginPath(); p.forEach(([x, z], i) => i ? m.lineTo(mp(x), mp(z)) : m.moveTo(mp(x), mp(z))); m.fill(); }
+  else { m.beginPath(); m.ellipse(mp(MAP.lake.x), mp(MAP.lake.z), MAP.lake.rx / S * 512, MAP.lake.rz / S * 512, 0, 0, 7); m.fill(); }
   world.minimapBase = mm;
 
   // --- Rail line + station + train ---
@@ -411,6 +414,7 @@ export function buildWorld(scene, quality) {
     } else addCollider({ type: 'box', x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2, h: b.h });
   });
   winInst.count = wi;
+  m.fillStyle = '#d8cdb8'; for (const b of bldg) { const w = Math.max(1.5, b.w / S * 512), d = Math.max(1.5, b.d / S * 512); m.fillRect(mp(b.x) - w / 2, mp(b.z) - d / 2, w, d); } // the same houses you see in the world
   if (footprintGeos.length) { const fm = new THREE.Mesh(mergeGeometries(footprintGeos), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); fm.castShadow = quality.shadows; fm.receiveShadow = true; scene.add(fm); }
   [bInst, shopInst, tankInst, winInst].forEach(im => { im.castShadow = quality.shadows; im.receiveShadow = true; scene.add(im); });
   world.windows = winInst;
@@ -499,6 +503,7 @@ export function buildWorld(scene, quality) {
     ...world.parkedBuses,
   ];
   flushBatch(scene, quality.shadows);
+  world.scenery = buildScenery(scene, quality, gc);
   return world;
 }
 

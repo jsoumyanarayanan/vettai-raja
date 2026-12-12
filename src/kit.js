@@ -63,7 +63,7 @@ export class Kit {
     const tarp = new THREE.Mesh(tarpGeo, mat(0x2f5d2a)); tarp.position.y = 1.05; g.add(tarp);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; g.add(ring);
-    const tag = makeLabelSprite('🧰 FOREST DEPT KIT', '#111', 'rgba(255,210,63,0.95)', 0.45); tag.position.y = 2.4; g.add(tag);
+    const tag = makeLabelSprite('🧰 KIT', '#111', 'rgba(255,210,63,0.95)', 0.3); tag.position.y = 2.2; g.add(tag);
     g.position.set(x, fromSky ? 40 : 0, z); this.scene.add(g);
     this.crates.push({ x, z, mesh: g, lootIdx, fall: fromSky, respawn: 0, ring });
   }

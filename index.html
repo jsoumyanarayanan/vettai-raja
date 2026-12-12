@@ -169,7 +169,7 @@ input[type=text] { width: 100%; padding: 12px; border-radius: 10px; border: 1px 
 #hud { text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.45); }
 /* Minimap: rounded rectangle, bottom-left */
 #minimap { left: calc(24px + var(--safe-l)); top: auto; bottom: calc(26px + var(--safe-b)); width: 260px; height: 160px; border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.55); }
-#navBanner { left: calc(32px + var(--safe-l)); top: auto; bottom: calc(32px + var(--safe-b)); background: var(--pink); border-radius: 8px; padding: 3px 10px 3px 6px; gap: 6px; max-width: 244px; box-shadow: 0 2px 8px rgba(0,0,0,.4); text-shadow: none; }
+#navBanner { left: calc(24px + var(--safe-l)); top: auto; bottom: calc(194px + var(--safe-b)); background: var(--pink); border-radius: 8px; padding: 3px 10px 3px 6px; gap: 6px; max-width: 244px; box-shadow: 0 2px 8px rgba(0,0,0,.4); text-shadow: none; }
 #navArrow { font-size: 16px; } #navBanner > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; } #navDist { font-size: 15px; font-weight: 700; letter-spacing: .02em; } #navLabel { font-size: 11px; font-weight: 600; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
 #place { left: calc(26px + var(--safe-l)); top: auto; bottom: calc(194px + var(--safe-b)); background: none; padding: 0; font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; max-width: 280px; }
 #vehInfo { left: calc(26px + var(--safe-l)); bottom: calc(216px + var(--safe-b)); transform: none; font-size: 20px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: normal; max-width: 360px; line-height: 1.1; }
@@ -251,10 +251,10 @@ body:not(.touch) #controls #btnGate { left: calc(292px + var(--safe-l)); top: au
 #keys { animation: keysOut .8s 15s forwards; left: auto; right: 74px; bottom: 26px; max-width: 520px; background: rgba(0,0,0,.45); font-family: var(--hud-font); font-size: 12px; letter-spacing: .02em; text-align: right; }
 /* Phones (landscape): minimap top-left, status under it, everything else kept clear of thumbs */
 body.touch #minimap { top: 10px; bottom: auto; left: calc(12px + var(--safe-l)); width: 208px; height: 128px; border-radius: 12px; }
-body.touch #navBanner { top: 112px; bottom: auto; left: calc(18px + var(--safe-l)); max-width: 196px; }
-body.touch #place { top: 146px; bottom: auto; left: calc(14px + var(--safe-l)); font-size: 13px; max-width: 210px; }
+body.touch #navBanner { top: 144px; bottom: auto; pointer-events: none; left: calc(18px + var(--safe-l)); max-width: 196px; }
+body.touch #place { top: 176px; bottom: auto; left: calc(14px + var(--safe-l)); font-size: 13px; max-width: 210px; }
 body.touch #vehInfo { top: 162px; bottom: auto; left: calc(14px + var(--safe-l)); font-size: 14px; max-width: 300px; }
-body.touch #status { top: 186px; left: calc(14px + var(--safe-l)); width: 160px; }
+body.touch #status { top: 212px; left: calc(14px + var(--safe-l)); width: 160px; }
 body.touch #tstate { font-size: 12px; }
 body.touch #btnMap { left: calc(228px + var(--safe-l)); top: 10px; width: 40px; height: 40px; }
 body.touch #btnTools { left: calc(228px + var(--safe-l)); top: 56px; width: 44px; height: 44px; }
@@ -396,7 +396,7 @@ body:not(.touch) #btnJump { display: none; }
 </div>
 <div id="missions" class="screen hidden"><div class="card"><h1 style="font-size:32px">MISSIONS</h1><div id="missionList"></div><button class="big alt" data-back>⬅ Back</button></div></div>
 <div id="brief" class="screen hidden"><div class="card"><h1 id="briefTitle" style="font-size:30px"></h1><p id="briefArea" style="text-align:center;opacity:.7"></p><p id="briefText" style="font-size:17px;line-height:1.45"></p><p id="briefHow" style="font-size:13px;opacity:.75;line-height:1.5"></p><button class="big" id="btnGo">START</button><button class="big alt" data-back>⬅ Back</button></div></div>
-<div id="pauseScreen" class="screen hidden"><div class="card"><h1 style="font-size:36px" data-i18n="pause.title">PAUSED</h1><button class="big" id="btnResume" data-i18n="pause.resume">▶ Resume</button><button class="big alt" id="btnRestart" data-i18n="pause.restart">↻ Restart</button><button class="big alt" id="btnQuit" data-i18n="pause.menu">⌂ Menu</button></div></div>
+<div id="pauseScreen" class="screen hidden"><div class="card"><h1 style="font-size:36px" data-i18n="pause.title">PAUSED</h1><button class="big" id="btnResume" data-i18n="pause.resume">▶ Resume</button><button class="big alt" id="btnTour">❓ How to play</button><button class="big alt" id="btnRestart" data-i18n="pause.restart">↻ Restart</button><button class="big alt" id="btnQuit" data-i18n="pause.menu">⌂ Menu</button></div></div>
 <div id="badgeScreen" class="screen hidden"><div class="card"><h1 style="font-size:32px" data-i18n="badges.title">BADGES</h1><div id="badgeList" class="badges"></div><button class="big alt" data-back data-i18n="back">⬅ Back</button></div></div>
 <div id="result" class="screen hidden"><div id="resBand"><div id="resBig"></div><div id="resSmall"></div></div><div class="card">
   <h1 id="resTitle" style="font-size:34px"></h1>

@@ -1,6 +1,6 @@
 // Bootstrap: renderer, lights, world, menus, daily hunt, streaks, leaderboard, challenge links.
 import * as THREE from 'three';
-import { buildWorld, collide, inLake, inZoo } from './world.js';
+import { buildWorld, world, collide, inLake, inZoo } from './world.js';
 import { buildAmbience } from './ambience.js';
 import { Game } from './game.js';
 import { HUD } from './hud.js';
@@ -58,7 +58,7 @@ function boot() {
   $('#loading').classList.add('hidden');
   bindMenu();
   menu();
-  if (params.has('debug')) { window.__game = game; window.__world = { collide, inLake, inZoo }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = !c.intro; s(c); }; } // QA hook
+  if (params.has('debug')) { if (!params.has('tour')) store.set('toured', true); window.__game = game; window.__world = { collide, inLake, inZoo, world }; const s = game.start.bind(game); game.start = c => { show(null); lastCfg = c; game.skipIntro = !c.intro; s(c); }; } // QA hook
   let last = performance.now();
   renderer.setAnimationLoop(now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -134,6 +134,7 @@ function bindMenu() {
     store.set('tigerName', clean($('#nameIn').value) || 'Kutti Raja'); store.set('officer', clean($('#officerIn').value) || 'Vetri'); menu();
   };
   $('#btnResume').onclick = () => { game.paused = false; hud.pause(false); };
+  $('#btnTour').onclick = () => { hud.pause(false); game.coach.tour(); };
   $('#btnRestart').onclick = () => { hud.pause(false); run(lastCfg); };
   $('#btnQuit').onclick = () => { hud.pause(false); game.cleanup(); menu(); };
   $('#btnRetry').onclick = () => run(runAgain = lastCfg);
@@ -171,9 +172,12 @@ addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate()
 let helloNext = null;
 function ensureName(cb) { if (store.get('officer', '')) return cb(); helloNext = cb; show('#hello'); setTimeout(() => $('#helloIn').focus(), 50); }
 // Endless operation: drama intro, then the episode.
+let episodeBusy = false;
 async function playEpisode(n) {
+  clearInterval(nextTimer); if (episodeBusy) return; episodeBusy = true; // one intro at a time: a tap and the countdown must not both start it
   const M = episodeConfig(n), story = episodeStory(n, M, camp().prev, { tiger: tigerName(), officer: officerName() });
   show(null); await playStory(story);
+  episodeBusy = false;
   const C = camp(); run({ mode: 'campaign', level: n, reward: C.level === n ? C.reward : null });
 }
 // Keep the newspaper photo small in storage.

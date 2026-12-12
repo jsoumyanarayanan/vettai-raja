@@ -81,6 +81,14 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kutti
 - **Also:** a one-armed swim stroke with the rifle held clear of the water, a drone-pilot stance holding the controller, kneeling to set bait, and a fall that ends with him getting back up.
 - Fix: the ranger was drawn at ground level during parachute glides and parkour arcs, and at full height while swimming.
 
+## v11: tour, smart tips, living world
+- **Fix:** tapping "Episode N in Xs" no longer lets the countdown start a second intro on top (the "previous newspaper after the flash news" bug).
+- **Rewards you can see:** a green "Reward credited" banner at episode start shows the change, e.g. thermal goggles 2 → 4, and the kit button pulses.
+- **How-to-play tour** on first launch: it highlights each control and says what it does and when to use it, including all ten kit tools. Replay it from Pause → How to play.
+- **Smart tips:** one suggestion at the right moment, for example a firecracker when a guard blocks you, smoke when the alert bar climbs, thermals when you've lost Raja, a flare when he nears people, or calling a jeep when the route is long. Each has a one-tap Use button. Tips are spaced at least 40 s apart and stop once you've used that tool twice.
+- **Living world:** detailed ground, grass that sways around you (thick in the zoo and forest, sparse in town), a sky with sun glow, stars at night, dust in daylight, fireflies after dark.
+- **Map:** the minimap now draws every real lake and pond plus the same houses that stand in the world. The route chip sits below the minimap on phones instead of covering it.
+
 ## Develop
 ```bash
 npm install
