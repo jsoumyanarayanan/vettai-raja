@@ -213,7 +213,7 @@ let runAgain = null;
 
 // ---------- End of run ----------
 async function onEnd(r) {
-  hud.hide();
+  hud.hide(); game.coach?.hideTip();
   const cfg = game.cfg; lastCfg = cfg; const name = tigerName();
   // After a successful hunt: medal and press note, plus a reward that carries into the next episode.
   const reward = r.win && cfg.mode === 'campaign' ? REWARDS[cfg.level % REWARDS.length] : null;

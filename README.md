@@ -101,6 +101,10 @@ A GTA-style, low-poly 3D open-world browser game set in Vandalur, Chennai. Kumar
 - **Controls:** actions in one cluster on the right (DART, JUMP, BAIT/NET, ENTER), utilities in one labelled bar at the bottom (Reload, Sneak/Horn, Scan, Jeep, Tools), subtitles above the bar. Tapping the minimap opens the big map and no longer starts the joystick.
 - **Tactical net:** within 12 m, NET tangles an awake Kumar for 4–5 s, and darts hit 1.5× harder while he's caught. It's wasted on a charging tiger. A smart tip teaches it.
 
+## v14: upright phone layout
+- **Portrait play:** the controls rearrange so nothing overlaps. Map and pause sit at the top, the action cluster bottom-right, the labelled bar along the bottom, and subtitles and hints in their own space. The "rotate to landscape" note shows at the top and fades after a few seconds.
+- **Tips never block the screen:** a tip is a slim strip that closes itself after 6–8 seconds of real time, even if the game is paused or the run ends. Taps pass through it to the game, and only its Use and ✕ buttons catch touches.
+
 ## Develop
 ```bash
 npm install

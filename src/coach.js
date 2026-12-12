@@ -16,9 +16,10 @@ const CSS = `
 #coach button { border: 0; border-radius: 10px; padding: 9px 16px; font: 700 14px system-ui; }
 #coach .nx { background: #e8862a; color: #fff; } #coach .sk { background: #eee; color: #333; }
 #coachTip { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top)); transform: translate(-50%, -20px); opacity: 0; z-index: 40; display: flex; align-items: center; gap: 10px; max-width: min(520px, 92vw); background: rgba(14,18,26,.92); color: #fff; border: 1px solid rgba(255,210,63,.6); border-radius: 14px; padding: 9px 10px 9px 14px; font: 14px/1.35 system-ui; transition: opacity .25s, transform .25s; pointer-events: none; }
-#coachTip.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#coachTip.show { opacity: 1; transform: translate(-50%, 0); } #coachTip.show button { pointer-events: auto; } /* taps fall through the tip to the game; only its buttons catch them */
 #coachTip.reward { border-color: #4be08a; background: rgba(10,40,24,.94); }
 #coachTip .ic { font-size: 26px; } #coachTip b { color: #ffd23f; } #coachTip.reward b { color: #7dffb0; }
+@media (orientation: portrait) { #coachTip { top: calc(252px + env(safe-area-inset-top)); width: 94vw; max-width: 94vw; font-size: 13px; padding: 7px 8px 7px 10px; gap: 8px; } #coachTip .ic { font-size: 20px; } }
 #coachTip button { flex: none; border: 0; border-radius: 10px; padding: 8px 12px; font: 700 13px system-ui; background: #ffd23f; color: #111; }
 #coachTip .x { background: transparent; color: #aaa; padding: 6px; }
 `;
@@ -83,9 +84,10 @@ export class Coach {
     el.className = cls; el.innerHTML = `<span class="ic">${icon}</span><span>${html}</span>${btn ? `<button class="use">${btn.label}</button>` : ''}<button class="x" aria-label="Dismiss">✕</button>`;
     if (btn) el.querySelector('.use').onclick = () => { btn.go(); this.hideTip(); };
     el.querySelector('.x').onclick = () => this.hideTip();
-    void el.offsetWidth; el.classList.add('show'); this.tipT = cls ? 6 : 8;
+    void el.offsetWidth; el.classList.add('show'); this.tipT = 1;
+    clearTimeout(this.hideTO); this.hideTO = setTimeout(() => this.hideTip(), (cls ? 6 : 8) * 1000); // wall-clock, so pauses and run ends can't leave it stuck
   }
-  hideTip() { $('#coachTip')?.classList.remove('show'); this.tipT = 0; }
+  hideTip() { clearTimeout(this.hideTO); $('#coachTip')?.classList.remove('show'); this.tipT = 0; }
   reward(r, before, after) { // make the carried-over reward visible the moment it lands
     this.tip(`<b>Reward credited</b> · ${r.label.replace('Reward: ', '').replace(' next episode', '')}${before != null ? ` (${before} → ${after})` : ''}`, '🎁', null, 'reward');
     $('#btnTools')?.animate([{ boxShadow: '0 0 0 0 #4be08a' }, { boxShadow: '0 0 0 14px transparent' }], { duration: 900, iterations: 4 });
@@ -94,7 +96,6 @@ export class Coach {
 
   update(dt) {
     const G = this.G, P = G.player, T = G.tiger;
-    if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.hideTip();
     if (!store.get('toured', false) && G.time > 2 && !G.introT && !G.M.tutorial) return this.tour();
     if ((this.gap -= dt) > 0 || this.tipT > 0 || P.para || G.fpv || P.trick || G.over || ['drowsy', 'captured'].includes(T.state)) return;
     const td = Math.hypot(T.x - P.x, T.z - P.z), vis = G.knownTiger?.kind === 'seen' && G.time - G.knownTiger.t < 1;
